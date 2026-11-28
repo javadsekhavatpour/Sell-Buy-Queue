@@ -40,6 +40,7 @@ SIM_COLS = ["date_jalali", "fetch_hms", "symbol"] + [
     if c not in ("date_jalali", "fetch_hms", "symbol")
 ] + ["min_allowed_price", "max_allowed_price",
      "flow_ratio_recent_avg", "trend_power_session", "trend_power_recent",
+     "trend_price_volatility", "trend_flow_volatility",
      # مبنای نسبت‌های چندروزهٔ جریان پول — برای ردیابی اشکال در جدول
      # (ارزش خرید/فروش حقیقی و ورود/خروج پول در DEFAULT_VISIBLE خودشان هستند)
      "mf_ratio_30d_pct", "flow5_avg_abs", "flow30_avg_abs"]
@@ -92,6 +93,7 @@ def build_frames(per_symbol: dict, per_cfg: dict, root: Path, date: str,
     last_used = {n: -1 for n in hms_idx}      # اندیس نمونه‌ای که تا فریم قبل مصرف شده
     run_flow: dict[str, list] = {n: [] for n in hms_idx}
     run_power: dict[str, list] = {n: [] for n in hms_idx}
+    run_price: dict[str, list] = {n: [] for n in hms_idx}   # سری قیمت — روند نوسان
 
     frames = []
     for t in ticks:
@@ -107,6 +109,8 @@ def build_frames(per_symbol: dict, per_cfg: dict, root: Path, date: str,
                 rbc, rsc = r["buy_counti"] or 0, r["sell_counti"] or 0
                 tval = r["tval"] or 0  # ستون بانک خام (qTotCap) — «trade_value» نام قدیمی بود
                 px = float(r["pc"] or 0) or float(r["pl"] or 0)
+                if px:
+                    run_price[name].append(px)   # سری قیمت پایانی — روند نوسان
                 if tval and px:
                     run_flow[name].append((rbv - rsv) * px / tval * 100)
                 if rbc and rsc:
@@ -115,7 +119,8 @@ def build_frames(per_symbol: dict, per_cfg: dict, root: Path, date: str,
             row = {en: None for en in exp.ALL_FIELDS}
             exp._compute_row(row, name, per_cfg[name], root,
                              root / "data" / "raw" / f"raw_{name}.sqlite", rows[i])
-            row.update(exp._trends_from_series(run_flow[name], run_power[name], trend_window))
+            row.update(exp._trends_from_series(run_flow[name], run_power[name],
+                                               trend_window, price=run_price[name]))
             row["_meta"] = None  # در بازپخش لازم نیست — حجم فایل کم می‌شود
             rows_out.append(row)
         frames.append({"t": t, "rows": rows_out})

@@ -148,9 +148,11 @@ GROUPS = [
         ("میانگین وزنی ارزش خرید حقیقی از ابتدای جلسه", "avg_session_real_buy_value"),
         ("میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه", "avg_session_real_sell_value"),
         ("روند ورود پول از ابتدای جلسه", "trend_flow_session"),
-        ("روند ورود پول (N نمادهٔ اخیر)", "trend_flow_recent"),
+        ("روند ورود پول (N نمونهٔ اخیر)", "trend_flow_recent"),
         ("روند قدرت خریدار از ابتدای جلسه", "trend_power_session"),
-        ("روند قدرت خریدار (N نمادهٔ اخیر)", "trend_power_recent"),
+        ("روند قدرت خریدار (N نمونهٔ اخیر)", "trend_power_recent"),
+        ("روند نوسان قیمت پایانی", "trend_price_volatility"),
+        ("روند نوسان ورود پول حقیقی", "trend_flow_volatility"),
         ("واژگونی روند", "trend_divergence"),
     ]),
     ("کیفیت داده", [
@@ -256,6 +258,8 @@ FIELD_SOURCES = {
     "trend_flow_recent": ("—", "محاسبه: همان، فقط روی N نمونهٔ اخیر"),
     "trend_power_session": ("—", "محاسبه: همان، روی سری قدرت خریدار کل جلسه"),
     "trend_power_recent": ("—", "محاسبه: همان، روی سری قدرت خریدار N نمونهٔ اخیر"),
+    "trend_price_volatility": ("—", "محاسبه: نوسان (انحراف معیار ÷ میانگین) N نمونهٔ اخیر قیمت پایانی ÷ نوسان N نمونهٔ قبل‌تر — ρ>۱ یعنی نوسان اخیر پرشتاب‌تر؛ آستانه ۰٫۷/۰٫۹/۱٫۱/۱٫۳"),
+    "trend_flow_volatility": ("—", "محاسبه: همان، روی سری نسبت ورود پول حقیقی"),
     "trend_divergence": ("—", "محاسبه: جهت روند اخیر مخالف جهت روند جلسه (مبنای هایلایت سطر)"),
 }
 for i in range(1, 6):
@@ -546,11 +550,44 @@ def _trend_label(values) -> tuple[str | None, float | None]:
     return lab, round(norm, 2)
 
 
-def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT) -> dict:
+def _volatility_trend(series, window: int = TREND_WINDOW_DEFAULT) -> tuple[str | None, float | None]:
+    """روند نوسان یک سری زمانی — مقایسهٔ پراکندگی دو پنجرهٔ پشت‌سرهم:
+
+    نوسان هر پنجره = انحراف معیار ÷ میانگین (ضریب تغییرات — بی‌بعد)؛
+    نسبت ρ = نوسان N نمونهٔ اخیر ÷ نوسان N نمونهٔ قبل‌تر (مثلاً N=۲۰: نمونه‌های
+    اخیر در برابر ۲۰تا قبل از آن‌ها). ρ>۱ یعنی نوسان اخیر پرشتاب‌تر.
+    خروجی: (برچسب، ρ) — پنجرهٔ ناقص = None.
+    """
+    w = max(3, int(window))
+    vals = [v for v in series if v is not None]
+    if len(vals) < w * 2:
+        return None, None
+
+    def _cv(xs):
+        m = sum(xs) / len(xs)
+        if abs(m) < 1e-12:
+            return None
+        var = sum((x - m) ** 2 for x in xs) / len(xs)
+        return (var ** 0.5) / abs(m)
+
+    rec, prev = _cv(vals[-w:]), _cv(vals[-w * 2:-w])
+    if not rec or not prev:
+        return None, None
+    rho = rec / prev
+    lab = ("نوسان فزاینده" if rho >= 1.3 else "نوسان افزایشی" if rho >= 1.1
+           else "نوسان رام" if rho < 0.7 else "نوسان کاهشی" if rho <= 0.9
+           else "نوسان ثابت")
+    return lab, round(rho, 2)
+
+
+def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
+                        price=None) -> dict:
     """روند ورود پول و قدرت خریدار از سری‌های نمونه‌ای — بین export و شبیه‌سازی مشترک.
 
     واژگونی = جهت روند پنجرهٔ اخیر معکوس جهت روند کل جلسه (مثلاً جلسه صعودی ولی
-    N نمادهٔ اخیر نزولی) — مبنای هایلایت کل سطر در داشبورد.
+    N نمونهٔ اخیر نزولی) — مبنای هایلایت کل سطر در داشبورد.
+    price سری قیمت پایانی هر نمونه است — «روند نوسان قیمت پایانی»: پراکندگی
+    پنجرهٔ N نمونهٔ اخیر در برابر N نمونهٔ قبل‌تر (گزارش کاربر).
     """
     w = max(3, int(window))
     fs, ps = list(flow)[-w:], list(power)[-w:]
@@ -558,6 +595,8 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT) -> dict
     f_rec, f_rec_n = _trend_label(fs)
     p_ses, p_ses_n = _trend_label(power)
     p_rec, p_rec_n = _trend_label(ps)
+    pv_lab, pv_val = _volatility_trend(price, w) if price else (None, None)
+    fv_lab, fv_val = _volatility_trend(flow, w)
     out = {
         "trend_flow_session": f_ses,
         "trend_flow_session_val": f_ses_n,
@@ -567,6 +606,11 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT) -> dict
         "trend_power_session_val": p_ses_n,
         "trend_power_recent": p_rec,
         "trend_power_recent_val": p_rec_n,
+        # روند نوسان — پراکندگی پنجرهٔ اخیر نسبت به پنجرهٔ قبل‌تر (N در برابر N)
+        "trend_price_volatility": pv_lab,
+        "trend_price_volatility_val": pv_val,
+        "trend_flow_volatility": fv_lab,
+        "trend_flow_volatility_val": fv_val,
         "flow_ratio_recent_avg": round(sum(fs) / len(fs), 2) if fs else None,
     }
     names, kind = [], None
@@ -609,13 +653,15 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
         ).fetchall()
     finally:
         con.close()
-    flow, power = [], []
+    flow, power, price = [], [], []
     curve: dict[str, list] = {}
     prev_tval = 0
     for rbv, rsv, rbc, rsc, lbc, lsc, tval, close_p, last_p in rows:
         rbv, rsv, tval = (x or 0 for x in (rbv, rsv, tval))
         rbc, rsc, lbc, lsc = (x or 0 for x in (rbc, rsc, lbc, lsc))
         px = float(close_p or 0) or float(last_p or 0)
+        if px:
+            price.append(px)   # سری قیمت پایانی — روند نوسان قیمت
         if tval and px:
             flow.append((rbv - rsv) * px / tval * 100)
         if rbc and rsc:
@@ -651,7 +697,7 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
         sw = sum(w for _, w in pairs)
         return sum(v * w for v, w in pairs) / sw if pairs and sw else None
 
-    out = _trends_from_series(flow, power, window)
+    out = _trends_from_series(flow, power, window, price=price)
     for key in ("avg_session_total_value", "avg_session_real_buy_count",
                 "avg_session_real_sell_count", "avg_session_legal_buy_count",
                 "avg_session_legal_sell_count", "avg_session_real_buy_value",
