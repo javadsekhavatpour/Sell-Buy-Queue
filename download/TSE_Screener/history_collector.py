@@ -124,8 +124,15 @@ def _num(v):
 
 
 def collect_symbol(session: requests.Session, conn: sqlite3.Connection,
-                   name: str, ins_code: str, days: int) -> tuple[int, int]:
-    """دریافت و ادغام سابقهٔ قیمت + حقیقی/حقوقی یک نماد. خروجی: (قیمت، حقیقی/حقوقی)."""
+                   name: str, ins_code: str, days: int) -> dict:
+    """دریافت و ادغام سابقهٔ قیمت + حقیقی/حقوقی یک نماد.
+
+    سیاست بانک (درخواست کاربر): تاریخ‌های موجود در بانک دست‌نخورده می‌مانند؛
+    فقط روزهای جدید اضافه می‌شوند و «آخرین روزِ پاسخ TSETMC» یک‌بار بازنویسی
+    می‌شود (احتمال ناقص‌بودن جمع‌آوری وسط جلسه — آپدیت آخرین اطلاعات تا تاریخ روز).
+    خروجی: {added, refreshed, skipped, ct_days, newest} — newest = تاریخ جلالی
+    بروزترین روز پاسخ برای گزارش.
+    """
     price_items = api_get(session, f"/ClosingPrice/GetClosingPriceDailyList/{ins_code}/{days}"
                           ).get("closingPriceDaily") or []
     ct_items = api_get(session, f"/ClientType/GetClientTypeHistory/{ins_code}"
@@ -149,7 +156,18 @@ def collect_symbol(session: requests.Session, conn: sqlite3.Connection,
             row[v] = _num(h.get(k))
         ct_days += 1
 
-    n = 0
+    # تاریخ‌های موجود بانک — مبنای «موجود آپدیت نشود»
+    existing = {r[0] for r in conn.execute(
+        "SELECT date_greg FROM history_daily WHERE symbol = ?", (name,))}
+    bank_newest = max((int(k) for k in existing), default=None)
+    newest_fetch = max(by_date) if by_date else None   # بروزترین روز پاسخ TSETMC
+    # روز مبنا برای «آپدیت آخرین اطلاعات»: فقط وقتی از بروزترین روزِ بانک
+    # عقب‌تر نیست (وگرنه بانک جلوتر است و هیچ تاریخ موجودی نباید لمس شود)
+    refreshable = newest_fetch if (bank_newest is None or
+                                   (newest_fetch or 0) >= bank_newest) else None
+
+    n_added = n_refresh = n_skip = 0
+    newest_jal = None
     for d, vals in sorted(by_date.items()):
         gy, gm, gd = d // 10000, (d // 100) % 100, d % 100
         try:
@@ -162,15 +180,26 @@ def collect_symbol(session: requests.Session, conn: sqlite3.Connection,
         # فیلدهای نمایشی TSETMC (plc/plp/pcc/pcp) — از pl/pc/py همان روز
         rec.update(derived_values(rec.get("pl"), rec.get("pc"), rec.get("py")))
         # فقط روزهایی که قیمت دارند (پاسخ حقیقی/حقوقی گاهی روز بدون معامله دارد)
-        if rec["close_price"] is None:
+        # — رفع اشکال: کلید بانک «pc» است نه «close_price» (KeyError روی هر نماد)
+        if rec.get("pc") is None:
             continue
+        key = str(d)
+        if key in existing and d != refreshable:
+            n_skip += 1
+            continue   # تاریخ موجود — دست‌نخورده
         conn.execute(
             f"INSERT OR REPLACE INTO history_daily ({', '.join(ALL_COLS)}) "
             f"VALUES ({', '.join('?' for _ in ALL_COLS)})",
             [rec[c] for c in ALL_COLS])
-        n += 1
+        if key in existing:
+            n_refresh += 1   # فقط آخرین روز پاسخ — تکمیل جمع‌آوری وسط جلسه
+        else:
+            n_added += 1
+        if d == newest_fetch:
+            newest_jal = jal
     conn.commit()
-    return n, ct_days
+    return {"added": n_added, "refreshed": n_refresh, "skipped": n_skip,
+            "ct_days": ct_days, "newest": newest_jal}
 
 
 def main() -> None:
@@ -188,7 +217,8 @@ def main() -> None:
     db = ROOT / "data" / "raw" / "history.sqlite"
     conn = init_db(db)
     print(f"بانک سابقه: {db} — {len(symbols)} نماد، بازهٔ {args.days} روز")
-    total = 0
+    print("سیاست: تاریخ‌های موجود دست‌نخورده — فقط روز جدید + بازنویسی آخرین روز پاسخ TSETMC")
+    tot_add = tot_ref = tot_skip = 0
     with requests.Session() as ses:
         for s in symbols:
             if s.get("ok", True) is False or not s.get("ins_code"):
@@ -196,15 +226,21 @@ def main() -> None:
                 continue
             t0 = time.time()
             try:
-                n, ct = collect_symbol(ses, conn, s["name"], s["ins_code"], args.days)
-                total += n
-                print(f"  {s['name']}: {n} روز نوشته شد (حقیقی/حقوقی: {ct} روز) — {time.time()-t0:.1f}s")
+                res = collect_symbol(ses, conn, s["name"], s["ins_code"], args.days)
+                tot_add += res["added"]; tot_ref += res["refreshed"]; tot_skip += res["skipped"]
+                msg = (f"  {s['name']}: {res['added']} روز جدید"
+                       + (f" + آخرین روز ({res['newest']}) به‌روزرسانی شد" if res["refreshed"] else "")
+                       + f" | {res['skipped']} روز موجود دست‌نخورده"
+                       + f" | حقیقی/حقوقی: {res['ct_days']} روز"
+                       + f" — {time.time()-t0:.1f}s")
+                print(msg)
             except Exception as e:
                 print(f"  {s['name']}: خطا — {e}")
     # شمار کل بدون تکرار
     rows = conn.execute("SELECT COUNT(*) FROM history_daily").fetchone()[0]
     syms = conn.execute("SELECT COUNT(DISTINCT symbol) FROM history_daily").fetchone()[0]
-    print(f"✓ این اجرا: {total} ردیف | کل بانک: {rows} ردیف، {syms} نماد — بدون تکرار")
+    print(f"✓ این اجرا: {tot_add} روز جدید، {tot_ref} به‌روزرسانی آخرین روز، "
+          f"{tot_skip} روز موجود رد شد | کل بانک: {rows} ردیف، {syms} نماد")
     # بانک محاسباتی — میانگین‌های ۵/۱۰/۲۰/۳۰ و شاخص‌ها «در لحظهٔ جمع‌آوری»
     # محاسبه و در history_computed.sqlite (جدا از بانک خام) ذخیره می‌شوند
     try:

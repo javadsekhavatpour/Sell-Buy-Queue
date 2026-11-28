@@ -152,7 +152,7 @@ GROUPS = [
         ("روند قدرت خریدار از ابتدای جلسه", "trend_power_session"),
         ("روند قدرت خریدار (N نمونهٔ اخیر)", "trend_power_recent"),
         ("روند نوسان قیمت پایانی", "trend_price_volatility"),
-        ("روند نوسان ورود پول حقیقی", "trend_flow_volatility"),
+        ("روند پول حقیقی", "trend_flow_volatility"),
         ("واژگونی روند", "trend_divergence"),
     ]),
     ("کیفیت داده", [
@@ -244,22 +244,22 @@ FIELD_SOURCES = {
     "pct_last": ("plp", "مستقیم — plp (بانک)؛ نبود → محاسبه از pl/py"),
     "pct_close": ("pcp", "مستقیم — pcp (بانک)؛ نبود → محاسبه از pc/py"),
     "flow_ratio_recent_avg": ("—", "محاسبه: میانگین نسبت ورود پول ٪ در N نمونهٔ اخیر"),
-    "avg_session_total_value": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی ارزش معاملات، وزن هر بازه = ارزش معاملات همان بازه"),
-    "avg_session_per_capita_buy": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی سرانه خرید حقیقی با وزن ارزش معاملات بازه"),
-    "avg_session_per_capita_sell": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی سرانه فروش حقیقی با وزن ارزش معاملات بازه"),
-    "avg_session_buyer_power": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی نسبت قدرت (سپس علامت‌دار) با وزن ارزش معاملات بازه"),
-    "avg_session_real_buy_count": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی تعداد خریدار حقیقی با وزن ارزش معاملات بازه"),
-    "avg_session_real_sell_count": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی تعداد فروشنده حقیقی با وزن ارزش معاملات بازه"),
-    "avg_session_legal_buy_count": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی تعداد خریدار حقوقی با وزن ارزش معاملات بازه"),
-    "avg_session_legal_sell_count": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی تعداد فروشنده حقوقی با وزن ارزش معاملات بازه"),
-    "avg_session_real_buy_value": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی ارزش خرید حقیقی (حجم×قیمت) با وزن ارزش معاملات بازه"),
-    "avg_session_real_sell_value": ("—", "میانگین وزنی از ابتدای جلسه: منحنی تجمیعی ارزش فروش حقیقی (حجم×قیمت) با وزن ارزش معاملات بازه"),
-    "trend_flow_session": ("—", "محاسبه: شیب رگرسیون سری ورود پول کل جلسه، نرمال به دامنه — آستانه ±۰٫۱۵/±۰٫۵"),
-    "trend_flow_recent": ("—", "محاسبه: همان، فقط روی N نمونهٔ اخیر"),
-    "trend_power_session": ("—", "محاسبه: همان، روی سری قدرت خریدار کل جلسه"),
-    "trend_power_recent": ("—", "محاسبه: همان، روی سری قدرت خریدار N نمونهٔ اخیر"),
+    "avg_session_total_value": ("—", "میانگین وزنی از ابتدای جلسه: tval هر نمونه × وزن بازه ÷ Σوزن‌ها (وزن بازه = Δtval همان فاصله)"),
+    "avg_session_per_capita_buy": ("—", "میانگین وزنی از ابتدای جلسه: سرانه خرید بازه‌ای (Δrbv ÷ Δrbc) × وزن بازه ÷ Σوزن‌ها — فقط بازه‌های با خریدار جدید"),
+    "avg_session_per_capita_sell": ("—", "میانگین وزنی از ابتدای جلسه: سرانه فروش بازه‌ای (Δrsv ÷ Δrsc) × وزن بازه ÷ Σوزن‌ها — فقط بازه‌های با فروشنده جدید"),
+    "avg_session_buyer_power": ("—", "میانگین وزنی از ابتدای جلسه: سرانه خرید وزنی ÷ سرانه فروش وزنی (سپس علامت‌دار — هم‌روش بانک سابقه)؛ نسبت دو میانگین، نه میانگینِ نسبت"),
+    "avg_session_real_buy_count": ("—", "میانگین وزنی از ابتدای جلسه: Δrbc هر بازه × وزن بازه ÷ Σوزن‌ها — بازه‌های بدون خریدار جدید = صفر و در میانگین می‌آیند"),
+    "avg_session_real_sell_count": ("—", "میانگین وزنی از ابتدای جلسه: Δrsc هر بازه × وزن بازه ÷ Σوزن‌ها"),
+    "avg_session_legal_buy_count": ("—", "میانگین وزنی از ابتدای جلسه: Δتعداد خریدار حقوقی هر بازه × وزن بازه ÷ Σوزن‌ها"),
+    "avg_session_legal_sell_count": ("—", "میانگین وزنی از ابتدای جلسه: Δتعداد فروشنده حقوقی هر بازه × وزن بازه ÷ Σوزن‌ها"),
+    "avg_session_real_buy_value": ("—", "میانگین وزنی از ابتدای جلسه: ارزش خرید حقیقی بازه‌ای (Δrbv×pc) × وزن بازه ÷ Σوزن‌ها"),
+    "avg_session_real_sell_value": ("—", "میانگین وزنی از ابتدای جلسه: ارزش فروش حقیقی بازه‌ای (Δrsv×pc) × وزن بازه ÷ Σوزن‌ها"),
+    "trend_flow_session": ("—", "محاسبه: رگرسیون سری ورود پول بازه‌ای (Δrbv−Δrsv)×pc ریال علامت‌دار، کل جلسه — نرمال به دامنه، آستانه ±۰٫۱۵/±۰٫۵"),
+    "trend_flow_recent": ("—", "محاسبه: همان، فقط روی N نمونهٔ بازه‌ای اخیر"),
+    "trend_power_session": ("—", "محاسبه: رگرسیون سری قدرت خرید بازه‌ای (Δrbv/Δrbc)÷(Δrsv/Δrsc) کل جلسه"),
+    "trend_power_recent": ("—", "محاسبه: همان، فقط روی N نمونهٔ بازه‌ای اخیر"),
     "trend_price_volatility": ("—", "محاسبه: نوسان (انحراف معیار ÷ میانگین) N نمونهٔ اخیر قیمت پایانی ÷ نوسان N نمونهٔ قبل‌تر — ρ>۱ یعنی نوسان اخیر پرشتاب‌تر؛ آستانه ۰٫۷/۰٫۹/۱٫۱/۱٫۳"),
-    "trend_flow_volatility": ("—", "محاسبه: همان، روی سری نسبت ورود پول حقیقی"),
+    "trend_flow_volatility": ("—", "محاسبه (روند پول حقیقی): نسبت نوسان (std÷mean) N نمونهٔ اخیر سری ورود پول بازه‌ای به N نمونهٔ قبل‌تر — ρ>۱ یعنی جریان پول اخیر پرتلاطم‌تر؛ آستانه ۰٫۷/۰٫۹/۱٫۱/۱٫۳"),
     "trend_divergence": ("—", "محاسبه: جهت روند اخیر مخالف جهت روند جلسه (مبنای هایلایت سطر)"),
 }
 for i in range(1, 6):
@@ -581,13 +581,19 @@ def _volatility_trend(series, window: int = TREND_WINDOW_DEFAULT) -> tuple[str |
 
 
 def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
-                        price=None) -> dict:
-    """روند ورود پول و قدرت خریدار از سری‌های نمونه‌ای — بین export و شبیه‌سازی مشترک.
+                        price=None, ratio=None) -> dict:
+    """روند ورود پول و قدرت خریدار از سری‌های **بازه‌ای** — بین export و شبیه‌سازی مشترک.
 
-    واژگونی = جهت روند پنجرهٔ اخیر معکوس جهت روند کل جلسه (مثلاً جلسه صعودی ولی
-    N نمونهٔ اخیر نزولی) — مبنای هایلایت کل سطر در داشبورد.
-    price سری قیمت پایانی هر نمونه است — «روند نوسان قیمت پایانی»: پراکندگی
-    پنجرهٔ N نمونهٔ اخیر در برابر N نمونهٔ قبل‌تر (گزارش کاربر).
+    flow = ورود پول ریالیِ هر بازه (اختلاف تجمعی‌های حقیقی × قیمت پایانی — علامت‌دار)
+    power = قدرت خریدارِ هر بازه (سرانه خرید بازه ÷ سرانه فروش بازه)
+    رگرسیون روی سری بازه‌ای جهت واقعی تغییر پول را می‌گوید؛ رگرسیون روی منحنی
+    تجمعی (روش قبلی) تقریباً همیشه «صعودی» می‌داد چون منحنی از نویز ابتدای جلسه
+    به مقدار نهایی همگرا می‌شود — اشکال گزارش‌شدهٔ کاربر (درخواست فرمول).
+
+    price = سری قیمت پایانی هر نمونه — «روند نوسان قیمت پایانی»: پراکندگی
+    پنجرهٔ N نمونهٔ اخیر در برابر N نمونهٔ قبل‌تر.
+    ratio = سری نسبت ورود پول تجمعی (٪) — فقط مبنای «میانگین نسبت ورود پول».
+    واژگونی = جهت روند پنجرهٔ اخیر معکوس جهت روند کل جلسه — مبنای هایلایت سطر.
     """
     w = max(3, int(window))
     fs, ps = list(flow)[-w:], list(power)[-w:]
@@ -597,6 +603,7 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
     p_rec, p_rec_n = _trend_label(ps)
     pv_lab, pv_val = _volatility_trend(price, w) if price else (None, None)
     fv_lab, fv_val = _volatility_trend(flow, w)
+    rs = list(ratio)[-w:] if ratio else []
     out = {
         "trend_flow_session": f_ses,
         "trend_flow_session_val": f_ses_n,
@@ -611,7 +618,7 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
         "trend_price_volatility_val": pv_val,
         "trend_flow_volatility": fv_lab,
         "trend_flow_volatility_val": fv_val,
-        "flow_ratio_recent_avg": round(sum(fs) / len(fs), 2) if fs else None,
+        "flow_ratio_recent_avg": round(sum(rs) / len(rs), 2) if rs else None,
     }
     names, kind = [], None
     for name, ses, rec in (("ورود پول", out["trend_flow_session"], out["trend_flow_recent"]),
@@ -634,14 +641,25 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
 
 
 def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
-    """سری‌های نسبت ورود پول و قدرت خریدارِ جلسه از بانک خام، روند آن‌ها و
+    """سری‌های **بازه‌ای** ورود پول و قدرت خریدار از بانک خام، روند آن‌ها و
     میانگین‌های وزنیِ «از ابتدای جلسه» (گروه «روند جلسه»).
 
-    میانگین وزنی هر متریک = میانگینِ منحنیِ تجمیعی آن در طول جلسه با وزنِ ارزش
-    معاملاتِ همان بازه (اختلاف tval دو نمونهٔ پیوسته) — دقیقه‌های پرمعامله وزن
-    بیشتری دارند؛ «مشابه گزارشات» یعنی وزنی، نه میانگین سادهٔ نمونه‌ها.
-    قدرت خرید هم از میانگین وزنیِ نسبتِ خام ساخته و بعد علامت‌دار می‌شود —
-    هم‌روش با میانگین‌های چندروزهٔ بانک سابقه.
+    فرمول‌ها (بازنویسی به درخواست کاربر — روش تجمعیِ قبلی اشکال داشت):
+      ΔX_k = X_k − X_{k−1}          اختلاف مقادیر تجمعی دو نمونهٔ پیوسته (بازه k)
+      w_k = Δtval_k ≥ 0             وزن بازه = ارزش معاملات همان بازه (ریال)
+      ورود پول بازه‌ای:  flow_k = (Δrbv_k − Δrsv_k) × pc_k      (ریال، علامت‌دار)
+      قدرت خرید بازه‌ای: power_k = (Δrbv_k/Δrbc_k) ÷ (Δrsv_k/Δrsc_k)
+                         فقط بازه‌هایی که Δتعداد خریدار و فروشنده هر دو > 0
+      روند = برچسب رگرسیون خطی سری بازه‌ای (کل جلسه / N نمونهٔ اخیر) — روش قبلی
+             رگرسیون روی منحنی تجمعی بود که همگرا به مقدار نهایی‌اش است و تقریباً
+             همیشه «صعودی» می‌داد.
+      میانگین وزنی از ابتدای جلسه = Σ(مقدار بازه‌ای × w_k) ÷ Σw_k:
+        سرانه خرید/فروش وزنی از بازه‌های دارای معامله حقیقی همان سمت؛
+        قدرت خرید وزنی = سرانه خرید وزنی ÷ سرانه فروش وزنی (سپس علامت‌دار —
+        هم‌روش با میانگین‌های چندروزهٔ بانک سابقه)؛ تعداد خریدار/فروشنده وزنی
+        از همهٔ بازه‌ها (شامل بازه‌های بدون خریدار جدید = صفر)؛ ارزش خرید/فروش
+        حقیقی وزنی = Δrbv_k × pc_k؛ ارزش معاملات وزنی از خود tval_k (تجمیعیِ
+        یکنواخت — نویز ابتدای جلسه ندارد).
     """
     con = sqlite3.connect(str(raw_db))
     try:
@@ -653,9 +671,9 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
         ).fetchall()
     finally:
         con.close()
-    flow, power, price = [], [], []
+    flow, power, price, ratio = [], [], [], []
     curve: dict[str, list] = {}
-    prev_tval = 0
+    prev = (0, 0, 0, 0, 0, 0, 0)   # تجمعی‌های نمونهٔ قبل: rbv,rsv,rbc,rsc,lbc,lsc,tval
     for rbv, rsv, rbc, rsc, lbc, lsc, tval, close_p, last_p in rows:
         rbv, rsv, tval = (x or 0 for x in (rbv, rsv, tval))
         rbc, rsc, lbc, lsc = (x or 0 for x in (rbc, rsc, lbc, lsc))
@@ -663,41 +681,41 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
         if px:
             price.append(px)   # سری قیمت پایانی — روند نوسان قیمت
         if tval and px:
-            flow.append((rbv - rsv) * px / tval * 100)
-        if rbc and rsc:
-            power.append((rbv / rbc) / (rsv / rsc))
-        w = max(tval - prev_tval, 0)   # وزن بازه = ارزش معاملات همان فاصله
-        prev_tval = tval
+            ratio.append((rbv - rsv) * px / tval * 100)   # نسبت تجمعی — میانگین نسبت
+        # اختلاف با نمونهٔ قبل → مقادیر بازه‌ای (نمونهٔ اول = کل تا آن لحظه)
+        prbv, prsv, prbc, prsc, plbc, plsc, ptval = prev
+        drbv, drsv = rbv - prbv, rsv - prsv
+        drbc, drsc = rbc - prbc, rsc - prsc
+        dlbc, dlsc = lbc - plbc, lsc - plsc
+        w = max(tval - ptval, 0)   # وزن بازه = ارزش معاملات همان فاصله
+        prev = (rbv, rsv, rbc, rsc, lbc, lsc, tval)
+        # سری روندها — بازه‌ای (بدون شرط وزن؛ حتی بازهٔ بدون معامله = صفر)
+        if px and (drbv or drsv):
+            flow.append((drbv - drsv) * px)   # ورود پول بازه‌ای (ریال، علامت‌دار)
+        if drbc > 0 and drsc > 0:
+            power.append((drbv / drbc) / (drsv / drsc))   # قدرت خرید بازه‌ای
         if not w:
             continue
+        # میانگین‌های وزنی «از ابتدای جلسه» — مقدار بازه‌ای × وزن بازه
         if tval and px:
             curve.setdefault("avg_session_total_value", []).append((tval, w))
-            if rbc:
-                curve.setdefault("avg_session_per_capita_buy", []).append(
-                    (rbv / max(rbc, 1), w))
-            if rsc:
-                curve.setdefault("avg_session_per_capita_sell", []).append(
-                    (rsv / max(rsc, 1), w))
-            if rbc and rsc:
-                curve.setdefault("avg_session_buyer_power", []).append(
-                    ((rbv / rbc) / (rsv / rsc), w))
-            curve.setdefault("avg_session_real_buy_value", []).append((rbv * px, w))
-            curve.setdefault("avg_session_real_sell_value", []).append((rsv * px, w))
-        if rbc:
-            curve.setdefault("avg_session_real_buy_count", []).append((rbc, w))
-        if rsc:
-            curve.setdefault("avg_session_real_sell_count", []).append((rsc, w))
-        if lbc:
-            curve.setdefault("avg_session_legal_buy_count", []).append((lbc, w))
-        if lsc:
-            curve.setdefault("avg_session_legal_sell_count", []).append((lsc, w))
+            curve.setdefault("avg_session_real_buy_value", []).append((drbv * px, w))
+            curve.setdefault("avg_session_real_sell_value", []).append((drsv * px, w))
+        if drbc > 0:
+            curve.setdefault("avg_session_per_capita_buy", []).append((drbv / drbc, w))
+        if drsc > 0:
+            curve.setdefault("avg_session_per_capita_sell", []).append((drsv / drsc, w))
+        curve.setdefault("avg_session_real_buy_count", []).append((max(drbc, 0), w))
+        curve.setdefault("avg_session_real_sell_count", []).append((max(drsc, 0), w))
+        curve.setdefault("avg_session_legal_buy_count", []).append((max(dlbc, 0), w))
+        curve.setdefault("avg_session_legal_sell_count", []).append((max(dlsc, 0), w))
 
     def _wavg(key: str) -> float | None:
         pairs = curve.get(key) or []
         sw = sum(w for _, w in pairs)
         return sum(v * w for v, w in pairs) / sw if pairs and sw else None
 
-    out = _trends_from_series(flow, power, window, price=price)
+    out = _trends_from_series(flow, power, window, price=price, ratio=ratio)
     for key in ("avg_session_total_value", "avg_session_real_buy_count",
                 "avg_session_real_sell_count", "avg_session_legal_buy_count",
                 "avg_session_legal_sell_count", "avg_session_real_buy_value",
@@ -707,7 +725,10 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
     for key in ("avg_session_per_capita_buy", "avg_session_per_capita_sell"):
         v = _wavg(key)
         out[key] = round(v, 0) if v is not None else None
-    bp = _wavg("avg_session_buyer_power")
+    # قدرت خرید وزنی = سرانه خرید وزنی ÷ سرانه فروش وزنی (نه میانگینِ نسبتِ بازه —
+    # نسبتِ دو میانگین وزنی، پایدارتر و هم‌روش با بانک سابقه)
+    pb, ps_ = _wavg("avg_session_per_capita_buy"), _wavg("avg_session_per_capita_sell")
+    bp = (pb / ps_) if pb is not None and ps_ not in (None, 0) else None
     bp = _signed_power(bp) if bp is not None else None
     out["avg_session_buyer_power"] = round(bp, 2) if bp is not None else None
     return out

@@ -569,17 +569,22 @@ class Handler(BaseHTTPRequestHandler):
                 script = self.root / "history_collector.py"
                 if not script.exists():
                     script = HERE / "history_collector.py"
-                # ۱) سابقهٔ خام از TSETMC (بانک انباشته است — اجرای دوباره بدون تکرار)
+                # ۱) سابقهٔ خام از TSETMC — تاریخ‌های موجود دست‌نخورده، فقط روز
+                #    جدید + بازنویسی آخرین روز پاسخ (خواست کاربر)
                 proc = subprocess.run(
                     [sys.executable, str(script), "--days", "400"],
                     capture_output=True, text=True, timeout=600, cwd=str(self.root))
-                log = (proc.stdout or "").strip().splitlines()[-10:]
+                lines = (proc.stdout or "").strip().splitlines()
+                # خط خلاصهٔ جمع‌آوری (روز جدید / به‌روزرسانی آخرین روز / ردشده‌ها)
+                summary = next((ln for ln in lines if ln.startswith("✓ این اجرا")), "")
+                log = lines[-40:]
                 # ۲) بایگانی محاسبه‌ها تا N روز گذشته در portfoli_history.sqlite
                 import history_dashboard
                 bf = history_dashboard.backfill_portfoli_history(self.root, days)
                 self._send(200, json.dumps({
                     "ok": proc.returncode == 0 and bf.get("ok"),
                     "log": log,
+                    "collect_summary": summary,
                     "backfilled": bf.get("added"),
                     "updated": bf.get("updated"),
                     "archive_days": bf.get("days"),

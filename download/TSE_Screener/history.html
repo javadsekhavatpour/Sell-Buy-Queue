@@ -335,7 +335,10 @@ document.getElementById("btn-collect").onclick = async () => {
       const j = await r.json();
       const last = (j.last_dates || []).slice(0, 16)
         .map(x => `${x.symbol}: ${x.last_collected || "—"}`).join(" | ");
-      lg.textContent = "── جمع‌آوری آنلاین (TSETMC) ──\n" + (j.log || []).join("\n") +
+      lg.textContent = "── جمع‌آوری آنلاین (TSETMC) ──" +
+        // خلاصهٔ عملیات — روزهای جدید / به‌روزرسانی آخرین روز / دست‌نخورده‌ها
+        (j.collect_summary ? "\n" + j.collect_summary + "\n" : "") +
+        "\n" + (j.log || []).join("\n") +
         `\n── بایگانی portfoli_history: ${fa(j.backfilled ?? 0)} ردیف جدید، ` +
         `${fa(j.updated ?? 0)} به‌روزرسانی تا ${fa(j.archive_days ?? 0)} روز گذشته ──` +
         `\nآخرین روز جمع‌آوری هر نماد:\n${last}` +
