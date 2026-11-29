@@ -115,6 +115,12 @@
   /* تجمعی که در طول جلسه از مقدار دیروز گذشت → پیکان ۳ برابر (تأیید درشتِ
      تغییرات سرانهٔ طول جلسه)؛ line-height:1 تا ارتفاع سطر را نیندازد */
   .cmp .x3{font-size:28.5px;line-height:1;vertical-align:middle}
+  /* فلش زرد «تغییر وضعیت» (درخواست کاربر): اگر جهتِ مقایسه در طول جلسه عوض شد
+     (مثلاً حجم از زیرِ دیروز گذشت) یا علامتِ مقدار امروز با دیروز برعکس شد
+     (ورود پول دیروز منفی، امروز مثبت) — پس‌زمینهٔ زرد، متمایز از سبز/قرمز همیشگی */
+  .cmp.flp{background:#ffe066;color:#6b4e00;font-weight:700;opacity:1;
+           border-radius:3px;padding:0 3px;box-shadow:0 0 0 1px #d9b300}
+  .cmp.flp .x3{color:#6b4e00}
   .btn.on{background:var(--chip);color:#fff;border-color:var(--chip)}
   .pos{color:var(--green);font-weight:700}
   .neg{color:var(--red);font-weight:700}
@@ -156,6 +162,7 @@
   <button class="btn" id="btn-replay" title="بازپخش شبیه‌سازی جدول از ابتدای جلسه — اگر تاریخ وارد کرده باشید از ابتدای همان روز پخش می‌شود">🎬 بازپخش جدول</button>
   <button class="btn" id="btn-history" title="سابقهٔ نمادها — جمع‌آوری تاریخچهٔ روزانه از TSETMC و داشبورد ورود پول / نسبت‌های ۵ و ۳۰ روزه / واکنش قیمت">📜 سابقهٔ نمادها</button>
   <button class="btn" id="btn-trend" title="نمای «روند جلسه»: قیمت لحظه‌ای/پایانی، حجم، آستانه‌های مجاز، ورود پول + همهٔ شاخص‌های گروه «روند جلسه» (میانگین‌های وزنی از ابتدای جلسه و روند‌ها). با زدن دوباره، ستون‌های قبلی برمی‌گردد؛ حذف ستون دلخواه از «ستون‌ها ▾»">📈 روند جلسه</button>
+  <button class="btn" id="btn-preset1" title="پیش‌فرض 1 (درخواست کاربر) — قدرت خریدار، میانگین قدرت خرید ۵ روز، سرانه خرید/فروش، ورود/خروج پول حقیقی، میانگین ۵ روزه ورود پول، نسبت ورود پول ٪، تعداد خریدار/فروشنده حقیقی، حجم کل، میانگین ۵ روزه حجم + نسخهٔ جلسهٔ قبل همهٔ فیلدهایی که دارند. با زدن دوباره، ستون‌های قبلی برمی‌گردد">پیش‌فرض 1</button>
   <button class="btn" id="btn-export" title="گزارش اکسل جدول لایو — ستون‌های نمایان + همهٔ ستون‌های بلااستفادهٔ بانک خام؛ سطر ۲: نام فیلد بانک">⬇ گزارش اکسل</button>
   <input id="rp-date" list="rp-dates" placeholder="۱۴۰۵/۰۸/۳۰" autocomplete="off"
          title="تاریخ شمسی برای بازپخش — خالی = آخرین جلسه (امروز)"
@@ -254,9 +261,9 @@ const DEFAULT_VISIBLE = ["symbol", "date_jalali", "fetch_hms", "market_phase", "
 
 /* ───────── وضعیت ───────── */
 const LS = {cols:"pf_cols_v1", favs:"pf_favs_v1", hid:"pf_hidden_v1", win:"pf_win_v1",
-            tsnap:"pf_tsnap_v1"};
+            tsnap:"pf_tsnap_v1", tsnap1:"pf_tsnap1_v1"};
 /* نشانگر بیلد — برای تشخیص نسخهٔ اجرایی در مرورگر (کش/استقرار قدیمی را لو می‌دهد) */
-const BUILD = "1405-09-06-h";
+const BUILD = "1405-09-06-i";
 /* گروه «جلسهٔ قبل» — مقادیرش در سطر دومِ هر نماد می‌نشیند، نه در سطر لحظه‌ای:
    • AVERAGES (۱۸ میانگین وزنی): دادهٔ جلساتِ قبل از امروز‌اند و هیچ‌وقت در سطر
      لحظه‌ای مقدار ندارند (سلولشان «—» است) — فقط سطر دوم. سطر دوم وقتی فعال است
@@ -388,12 +395,14 @@ const TREND_VAL = {"trend_flow_session": "trend_flow_session_val",
    و اگر مقدار امروز از دیروز گذشت، پیکان ۳ برابر نمایش داده می‌شود.
    فیلدهای تجمیعی (حجم، ارزش معاملات) هم طبق درخواست کاربر مقایسه می‌شوند:
    عبورِ تجمعیِ امروز از کل دیروز = ▲ درشت (تا وسط جلسه عدد ناقص است ولی
-   «عبور از دیروز» خودش سیگنال است). */
+   «عبور از دیروز» خودش سیگنال است). نشانِ زرد (flp) = جهتِ مقایسه در طول
+   جلسه عوض شده یا علامتِ مقدار امروز با دیروز برعکس است (درخواست کاربر). */
 const HIST_CMP = {
   close_price:        {kind: "pct", inv: 1},   // درصد اختلاف با پایانی دیروز
   per_capita_buy_real:{kind: "abs", inv: 1},
   per_capita_sell_real:{kind: "abs", inv: -1},
   buyer_power:        {kind: "abs", inv: 1},
+  real_money_flow:    {kind: "abs", inv: 1},    // ورود پول امروز در برابر کل دیروز — وارونگی علامت = زرد
   real_money_flow_ratio:{kind: "pp", inv: 1},   // واحد درصدی (۱ = ۱۰۰٪)
   total_volume:       {kind: "abs", inv: 1},    // حجم امروز در برابر کل دیروز
   total_value:        {kind: "abs", inv: 1},    // ارزش امروز در برابر کل دیروز
@@ -408,10 +417,14 @@ function histCmpBadge(en, r, hv){
   else if (cfg.kind === "pp") txt = (d * 100).toFixed(1) + " واحد٪";
   else txt = fmtCompact(d);
   const good = d * cfg.inv >= 0;
+  // زرد (درخواست کاربر): وارونگی علامت نسبت به دیروز (ورود پول دیروز −، امروز +)
+  // یا تغییر جهتِ مقایسه در طول جلسه (حجم از زیرِ دیروز گذشت) — sessState
+  const rev = (cur > 0 && prev < 0) || (cur < 0 && prev > 0);
+  const flp = rev || _flipped(r.symbol, "h:" + en);
   // تجاوز مقدار امروز از دیروز → پیکان ۳ برابر (هم برای ▲ سبزِ مطلوب و هم ▲
   // قرمزِ نامطلوب مثل سرانه فروش؛ رنگ جهت خوب/بد را می‌گوید، درشتیِ عبور از دیروز)
   const arrow = d > 0 ? '<span class="x3">▲</span>' : "▼";
-  return ` <span class="cmp ${good ? "pos" : "neg"}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ عبور از مقدار دیروز = پیکان درشت">` +
+  return ` <span class="cmp ${good ? "pos" : "neg"}${flp ? " flp" : ""}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ عبور از مقدار دیروز = پیکان درشت؛ زرد = تغییر وضعیت در طول جلسه/وارونگی نسبت به دیروز">` +
          `${arrow} ${d >= 0 ? "+" : ""}${txt}</span>`;
 }
 
@@ -433,8 +446,54 @@ function avgCmpBadge(en, r){
   const cur = Number(r[base]), avg = Number(r[en]);
   if (!isFinite(cur) || !isFinite(avg) || cur === avg) return "";
   const up = cur > avg;
-  return ` <span class="cmp ${up ? "pos" : "neg"}" title="تجمعیِ امروز در برابر این میانگین — بیشتر = ▲ سبز">` +
+  // زرد: جهت فلش در طول جلسه عوض شده (ردیابی sessState — درخواست کاربر)
+  const flp = _flipped(r.symbol, "a:" + en);
+  return ` <span class="cmp ${up ? "pos" : "neg"}${flp ? " flp" : ""}" title="تجمعیِ امروز در برابر این میانگین — بیشتر = ▲ سبز؛ زرد = تغییر جهت در طول جلسه">` +
          (up ? "▲" : "▼") + "</span>";
+}
+
+/* وضعیت مقایسه‌ها در طول جلسه — مبنای فلش زرد «تغییر وضعیت» (درخواست کاربر):
+   جهت هر مقایسه (امروز−دیروز و امروز−میانگین) بعد از هر تازه‌سازی با حالت
+   قبلی همان نماد سنجیده می‌شود؛ تغییرش = فلش زرد برای بقیهٔ جلسه. وضعیت در
+   sessionStorage با کلیدِ تاریخ نگه داشته می‌شود تا رفرشِ صفحه حالتِ صبح را
+   از یاد نبرد و وارونگیِ رخ‌داده دوباره زرد شود. */
+const SS_LS = "pf_sess_v1_";
+let sessState = null, sessDate = null;
+const _dir = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+function sessLoad(date){
+  if (sessDate === date && sessState) return;
+  sessDate = date;
+  try{ sessState = JSON.parse(sessionStorage.getItem(SS_LS + date) || "{}") || {}; }
+  catch(e){ sessState = {}; }
+}
+function sessSave(){
+  try{ sessionStorage.setItem(SS_LS + sessDate, JSON.stringify(sessState)); }catch(e){}
+}
+const _flipped = (sym, key) =>
+  !!(sessState && sessState[sym] && sessState[sym]["f:" + key]);
+function trackFlips(rows, date){
+  sessLoad(date || "?");
+  for (const r of rows || []){
+    const sym = r.symbol;
+    if (!sym) continue;
+    const st = sessState[sym] || (sessState[sym] = {});
+    const hv = r.hist_vals || {};
+    for (const en of Object.keys(HIST_CMP)){
+      const cur = Number(r[en]), prev = Number(hv[en]);
+      if (!isFinite(cur) || !isFinite(prev)) continue;
+      const d = _dir(cur - prev);
+      if (st["h:" + en] === undefined) st["h:" + en] = d;
+      else if (d !== st["h:" + en]){ st["h:" + en] = d; st["f:h:" + en] = 1; }
+    }
+    for (const en of Object.keys(AVG_CMP)){
+      const cur = Number(r[AVG_CMP[en]]), avg = Number(r[en]);
+      if (!isFinite(cur) || !isFinite(avg)) continue;
+      const d = _dir(cur - avg);
+      if (st["a:" + en] === undefined) st["a:" + en] = d;
+      else if (d !== st["a:" + en]){ st["a:" + en] = d; st["f:a:" + en] = 1; }
+    }
+  }
+  sessSave();
 }
 
 function cellHTML(en, raw, row){
@@ -766,6 +825,7 @@ function applyPayload(payload){
     .sort((a, b) => String(b[1].fetch_hms || "").localeCompare(String(a[1].fetch_hms || "")))[0];
   dataInfo.bank_newest = newest ? {symbol: newest[0], hms: newest[1].fetch_hms,
                                    date: newest[1].date_jalali} : null;
+  trackFlips(payload.rows, payload.date);   // وضعیت مقایسه‌ها برای فلش زرد
   renderAll();
 }
 
@@ -942,6 +1002,31 @@ document.getElementById("btn-trend").addEventListener("click", () => {
   syncChooserChecks(); syncGroupBoxes(); renderAll();
 });
 document.getElementById("btn-trend").classList.toggle("on", trendOn);
+// «پیش‌فرض 1» (درخواست کاربر) — پریست ستون‌های پرکاربرد + نسخهٔ جلسهٔ قبلشان؛
+// کلیدهای hist_* در همان ستون فیلد اصلی ادغام می‌شوند (سطر دوم زیر همان ستون)
+const PRESET_1 = ["symbol", "buyer_power", "buy_power_avg5",
+  "per_capita_buy_real", "per_capita_sell_real", "real_money_flow",
+  "flow_avg5_rial", "money_flow_ratio_pct", "real_buy_count", "real_sell_count",
+  "total_volume", "vol_avg5",
+  "hist_buyer_power", "hist_per_capita_buy_real", "hist_per_capita_sell_real",
+  "hist_real_money_flow", "hist_real_buy_count", "hist_real_sell_count",
+  "hist_total_volume"];
+let preset1On = localStorage.getItem("pf_preset1_on_v1") === "1";
+document.getElementById("btn-preset1").addEventListener("click", () => {
+  preset1On = !preset1On;
+  localStorage.setItem("pf_preset1_on_v1", preset1On ? "1" : "0");
+  if (preset1On){
+    save(LS.tsnap1, visible.slice());   // ستون‌های فعلی برای بازگردانی
+    visible = PRESET_1.slice();
+  }else{
+    const snap = load(LS.tsnap1);
+    visible = (snap && snap.length ? snap : visible);
+  }
+  save(LS.cols, visible);
+  document.getElementById("btn-preset1").classList.toggle("on", preset1On);
+  syncChooserChecks(); syncGroupBoxes(); renderAll();
+});
+document.getElementById("btn-preset1").classList.toggle("on", preset1On);
 // لیست تاریخ‌های موجود در بانک‌های خام — پیشنهاد فیلد تاریخ (بدون سرور، فیلد آزاد می‌ماند)
 apiGet("/api/dates").then(j => {
   document.getElementById("rp-dates").innerHTML =

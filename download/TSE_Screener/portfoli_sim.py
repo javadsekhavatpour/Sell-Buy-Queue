@@ -91,8 +91,9 @@ def build_frames(per_symbol: dict, per_cfg: dict, root: Path, date: str,
     hms_idx = {n: ([str(r["fetch_hms"]) for r in rows], rows)
                for n, rows in per_symbol.items()}
     last_used = {n: -1 for n in hms_idx}      # اندیس نمونه‌ای که تا فریم قبل مصرف شده
-    run_flow: dict[str, list] = {n: [] for n in hms_idx}     # ورود پول بازه‌ای (ریال)
-    run_power: dict[str, list] = {n: [] for n in hms_idx}    # قدرت خرید بازه‌ای
+    run_flow: dict[str, list] = {n: [] for n in hms_idx}     # نرخ ورود پول بازه (ریال/دقیقه)
+    run_power: dict[str, list] = {n: [] for n in hms_idx}    # قدرت خرید بازه‌ای (هرس‌شده)
+    run_power_w: dict[str, list] = {n: [] for n in hms_idx}  # وزن بازهٔ قدرت (Δtval)
     run_price: dict[str, list] = {n: [] for n in hms_idx}    # سری قیمت — روند نوسان
     run_ratio: dict[str, list] = {n: [] for n in hms_idx}    # نسبت ورود پول تجمعی
 
@@ -104,35 +105,29 @@ def build_frames(per_symbol: dict, per_cfg: dict, root: Path, date: str,
             if i < 0:
                 continue  # هنوز اولین نمونهٔ این نماد نرسیده
             # نمونه‌های جدیدِ رسیده از فریم قبل → به سری‌های روند اضافه شود
-            # (بازه‌ای: اختلاف با نمونهٔ قبل — هم‌فرمول با _session_trends لایو)
+            # (بازه‌ای — فرمول واحد با _session_trends لایو از طریق _interval_qtys)
             for k in range(last_used[name] + 1, i + 1):
                 r = rows[k]
                 p = rows[k - 1] if k else None
-                rbv, rsv = r["buy_i_volume"] or 0, r["sell_i_volume"] or 0
-                rbc, rsc = r["buy_counti"] or 0, r["sell_counti"] or 0
-                tval = r["tval"] or 0  # ستون بانک خام (qTotCap) — «trade_value» نام قدیمی بود
-                px = float(r["pc"] or 0) or float(r["pl"] or 0)
-                prbv = (p["buy_i_volume"] or 0) if p else 0
-                prsv = (p["sell_i_volume"] or 0) if p else 0
-                prbc = (p["buy_counti"] or 0) if p else 0
-                prsc = (p["sell_counti"] or 0) if p else 0
-                drbv, drsv = rbv - prbv, rsv - prsv
-                drbc, drsc = rbc - prbc, rsc - prsc
-                if px:
-                    run_price[name].append(px)   # سری قیمت پایانی — روند نوسان
-                if px and (drbv or drsv):
-                    run_flow[name].append((drbv - drsv) * px)   # ورود پول بازه‌ای
-                if drbc > 0 and drsc > 0:
-                    run_power[name].append((drbv / drbc) / (drsv / drsc))
-                if tval and px:
-                    run_ratio[name].append((rbv - rsv) * px / tval * 100)
+                q = exp._interval_qtys(p, r)
+                if q["px"]:
+                    run_price[name].append(q["px"])     # سری قیمت پایانی — روند نوسان
+                if q["flow_rate"] is not None:
+                    run_flow[name].append(q["flow_rate"])   # نرخ ورود پول بازه
+                if q["power"] is not None and q["w"] > 0:
+                    run_power[name].append(min(max(q["power"], exp.POWER_CLIP[0]),
+                                               exp.POWER_CLIP[1]))   # هرس پرت سرانه
+                    run_power_w[name].append(q["w"])
+                if q["ratio"] is not None:
+                    run_ratio[name].append(q["ratio"])
             last_used[name] = i
             row = {en: None for en in exp.ALL_FIELDS}
             exp._compute_row(row, name, per_cfg[name], root,
                              root / "data" / "raw" / f"raw_{name}.sqlite", rows[i])
             row.update(exp._trends_from_series(run_flow[name], run_power[name],
                                                trend_window, price=run_price[name],
-                                               ratio=run_ratio[name]))
+                                               ratio=run_ratio[name],
+                                               power_w=run_power_w[name] or None))
             row["_meta"] = None  # در بازپخش لازم نیست — حجم فایل کم می‌شود
             rows_out.append(row)
         frames.append({"t": t, "rows": rows_out})

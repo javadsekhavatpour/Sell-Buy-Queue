@@ -254,12 +254,12 @@ FIELD_SOURCES = {
     "avg_session_legal_sell_count": ("—", "میانگین وزنی از ابتدای جلسه: Δتعداد فروشنده حقوقی هر بازه × وزن بازه ÷ Σوزن‌ها"),
     "avg_session_real_buy_value": ("—", "میانگین وزنی از ابتدای جلسه: ارزش خرید حقیقی بازه‌ای (Δrbv×pc) × وزن بازه ÷ Σوزن‌ها"),
     "avg_session_real_sell_value": ("—", "میانگین وزنی از ابتدای جلسه: ارزش فروش حقیقی بازه‌ای (Δrsv×pc) × وزن بازه ÷ Σوزن‌ها"),
-    "trend_flow_session": ("—", "محاسبه: رگرسیون سری ورود پول بازه‌ای (Δrbv−Δrsv)×pc ریال علامت‌دار، کل جلسه — نرمال به دامنه، آستانه ±۰٫۱۵/±۰٫۵"),
-    "trend_flow_recent": ("—", "محاسبه: همان، فقط روی N نمونهٔ بازه‌ای اخیر"),
-    "trend_power_session": ("—", "محاسبه: رگرسیون سری قدرت خرید بازه‌ای (Δrbv/Δrbc)÷(Δrsv/Δrsc) کل جلسه"),
-    "trend_power_recent": ("—", "محاسبه: همان، فقط روی N نمونهٔ بازه‌ای اخیر"),
+    "trend_flow_session": ("—", "محاسبه: رگرسیون سری «نرخ ورود پول بازه‌ای» (Δrbv−Δrsv)×pc÷Δt — ریال/دقیقه، علامت‌دار؛ Δt از فاصلهٔ دو نمونه، بازهٔ اول از 08:45؛ بهنجارش با میانهٔ |نرخ| (مقاوم به پرت)، آستانه ±۰٫۱۵/±۰٫۵"),
+    "trend_flow_recent": ("—", "محاسبه: همان نرخ بازه‌ای، فقط روی N نمونهٔ اخیر"),
+    "trend_power_session": ("—", "محاسبه: رگرسیون وزنی (وزن = ارزش معاملات بازه) روی سری قدرت خرید بازه‌ای (Δrbv/Δrbc)÷(Δrsv/Δrsc) کل جلسه؛ بازه‌های پرت به ۰٫۰۵–۲۰ هرس می‌شوند؛ بهنجارش با میانهٔ |مقدار|"),
+    "trend_power_recent": ("—", "محاسبه: همان رگرسیون وزنی، فقط روی N نمونهٔ بازهٔ اخیر"),
     "trend_price_volatility": ("—", "محاسبه: نوسان (انحراف معیار ÷ میانگین) N نمونهٔ اخیر قیمت پایانی ÷ نوسان N نمونهٔ قبل‌تر — ρ>۱ یعنی نوسان اخیر پرشتاب‌تر؛ آستانه ۰٫۷/۰٫۹/۱٫۱/۱٫۳"),
-    "trend_flow_volatility": ("—", "محاسبه (روند پول حقیقی): نسبت نوسان (std÷mean) N نمونهٔ اخیر سری ورود پول بازه‌ای به N نمونهٔ قبل‌تر — ρ>۱ یعنی جریان پول اخیر پرتلاطم‌تر؛ آستانه ۰٫۷/۰٫۹/۱٫۱/۱٫۳"),
+    "trend_flow_volatility": ("—", "محاسبه (روند پول حقیقی): نسبت نوسان (std÷mean) N نمونهٔ اخیر «نرخ ورود پول بازه‌ای» (ریال/دقیقه) به N نمونهٔ قبل‌تر — ρ>۱ یعنی جریان پول اخیر پرتلاطم‌تر؛ آستانه ۰٫۷/۰٫۹/۱٫۱/۱٫۳"),
     "trend_divergence": ("—", "محاسبه: جهت روند اخیر مخالف جهت روند جلسه (مبنای هایلایت سطر)"),
 }
 for i in range(1, 6):
@@ -329,6 +329,8 @@ def _daily_rows(db_path: Path, today: str | None, symbol: str | None = None,
     raw_snapshots چند نمونه در روز دارد (گروه‌بندی بر id)؛ history_daily
     یک ردیف در روز برای همهٔ نمادها (بدون id — با فیلتر نماد).
     """
+    if not Path(db_path).exists():
+        return []   # بانک نبود (نمادِ fallback لحظه‌ای مثل دابور/اهرم) — بدون آمار
     con = sqlite3.connect(str(db_path))
     con.row_factory = sqlite3.Row
     try:
@@ -527,24 +529,116 @@ def _daily_params(symbol: str, yesterday_price: float, root: Path) -> dict | Non
         return None
 
 
-def _trend_label(values) -> tuple[str | None, float | None]:
-    """برچسب روند یک سری زمانی — شیب رگرسیون خطی نرمال‌شده به دامنهٔ نوسان سری.
+SESSION_START_HMS = "08:45:00"   # شروع پیش‌گشایش — مبنای طول بازهٔ اول
+POWER_CLIP = (0.05, 20.0)        # هرس پرت‌های سرانهٔ بازه (تعداد کد کم = نویز)
 
-    خروجی: (برچسب، norm) — norm عدد خام همین برچسب است تا کنار توصیف نمایش داده شود.
-    norm = کل تغییرِ پیش‌بینی‌شدهٔ روند در طول پنجره ÷ دامنهٔ نوسان؛
-    خط صاف = ۱٫۰. آستانه‌ها: |norm|≥۰٫۵ قوی، ≥۰٫۱۵ ملایم، کمتر = خنثی.
+
+def _median(xs) -> float:
+    xs = sorted(xs)
+    n = len(xs)
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+
+
+def _hms_sec(hms) -> int | None:
+    try:
+        h, m, s = str(hms).split(":")
+        return int(h) * 3600 + int(m) * 60 + int(float(s or 0))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _row_get(row, key, default=None):
+    """خوانش امن ستون — هم dict (شبیه‌سازی) و هم sqlite3.Row (کلکتور)"""
+    try:
+        return row[key]
+    except (KeyError, IndexError):
+        return default
+
+
+def _interval_qtys(p, r) -> dict:
+    """مقادیر **بازه‌ای** بین دو نمونهٔ خام — فرمول واحد بین export و شبیه‌سازی.
+
+    p=None یعنی اولین نمونهٔ جلسه (اختلاف از صفر — شامل حجم مزایده/اول معامله).
+    Δt از fetch_hms دو نمونه (ثانیه → دقیقه)؛ بازهٔ اول از SESSION_START_HMS
+    سنجیده می‌شود؛ نمونهٔ بدون زمان = بازهٔ فرضی ۱ دقیقه؛ کف ۰٫۲۵ دقیقه.
+    خروجی:
+      flow_rate — نرخ ورود پول بازه (Δrbv−Δrsv)×pc÷Δt (ریال/دقیقه، علامت‌دار):
+        نرمال‌سازی به زمان، اثر بازهٔ اولِ بلند و فاصله‌های جمع‌آور را حذف می‌کند
+        (اشکال گزارش‌شدهٔ کاربر: رگرسیون روی مقادیر خام، اولین بازهٔ انباشته را
+        دامنهٔ سری می‌کرد و بقیهٔ جلسه بی‌اثر می‌شد).
+      power — قدرت خرید بازه (Δrbv/Δrbc)÷(Δrsv/Δrsc) خام؛ مصرف‌کننده هرس/وزن
+        می‌کند (پرش سرانه وقتی Δتعداد کد ۱–۲ است نویز است، نه روند).
+      w — ارزش معاملات بازه (Δtval، ریال) = وزن رگرسیون قدرت و میانگین‌های وزنی.
+      px / ratio — قیمت پایانی نمونه؛ نسبت ورود پول تجمعی (٪).
+      drbv/drsv/drbc/drsc — اختلاف تجمعی‌ها برای میانگین‌های وزنی.
+    """
+    rbv = r["buy_i_volume"] or 0
+    rsv = r["sell_i_volume"] or 0
+    rbc = r["buy_counti"] or 0
+    rsc = r["sell_counti"] or 0
+    tval = r["tval"] or 0
+    px = float(r["pc"] or 0) or float(r["pl"] or 0)
+    prbv = (p["buy_i_volume"] or 0) if p else 0
+    prsv = (p["sell_i_volume"] or 0) if p else 0
+    prbc = (p["buy_counti"] or 0) if p else 0
+    prsc = (p["sell_counti"] or 0) if p else 0
+    ptval = (p["tval"] or 0) if p else 0
+    drbv, drsv = rbv - prbv, rsv - prsv
+    drbc, drsc = rbc - prbc, rsc - prsc
+    w = max(tval - ptval, 0)
+    t = _hms_sec(_row_get(r, "fetch_hms"))
+    if t is None:
+        dt_min = 1.0
+    else:
+        t0 = _hms_sec(_row_get(p, "fetch_hms")) if p else _hms_sec(SESSION_START_HMS)
+        if t0 is None or t <= t0:
+            dt_min = 1.0
+        else:
+            dt_min = max((t - t0) / 60.0, 0.25)
+    flow_rate = ((drbv - drsv) * px) / dt_min if px else None
+    power = ((drbv / drbc) / (drsv / drsc)) if (drbc > 0 and drsc > 0) else None
+    ratio = ((rbv - rsv) * px / tval * 100) if (tval and px) else None
+    return {"flow_rate": flow_rate, "power": power, "w": w, "px": px,
+            "ratio": ratio, "drbv": drbv, "drsv": drsv,
+            "drbc": drbc, "drsc": drsc, "tval": tval}
+
+
+def _trend_label(values, weights=None) -> tuple[str | None, float | None]:
+    """برچسب روند یک سری — رگرسیون خطی (وزنی اختیاری) با بهنجارش **مقاوم**.
+
+    norm = شیب × (n−۱) ÷ میانهٔ |مقدار|ها — خط صاف با شیبِ معادل میانه = ۱٫۰.
+    روش قبلی بهنجارش به دامنهٔ max−min بود؛ یک بازهٔ پرت (اولین بازهٔ جلسه،
+    بلوک بزرگ) دامنه را منفجر می‌کرد و تقریباً همه‌چیز «خنثی» می‌شد — اشکال
+    گزارش‌شدهٔ کاربر. میانه از یک پرت تأثیر نمی‌گیرد.
+    weights — وزن هر نمونه (برای قدرت خرید: ارزش معاملات بازه) تا بازه‌های
+    بی‌معامله و بازه‌های سبک اثر یکسان نداشته باشند. آستانه‌ها همان ±۰٫۱۵/±۰٫۵.
+    مقادیر بیرون از حصار تیکی به لبهٔ حصار بریده می‌شوند — مقاوم‌سازی شیب.
     """
     vals = [v for v in values if v is not None]
     n = len(vals)
     if n < 4:
         return None, None
-    mx = (n - 1) / 2
-    my = sum(vals) / n
-    sxx = sum((i - mx) ** 2 for i in range(n))
-    sxy = sum((i - mx) * (v - my) for i, v in enumerate(vals))
+    # حصار تیکی (Q1−1.5·IQR تا Q3+1.5·IQR) — پرت‌ها به لبهٔ حصار بریده می‌شوند:
+    # رگرسیون حداقل‌مربعات به یک بلوک بزرگِ میان سری خیلی حساس است (یک بازهٔ
+    # پرتِ وسط جلسه شیب را حتی منفی می‌کند)؛ بریدن به لبهٔ حصار شکل کلی را
+    # نگه می‌دارد و اثر پرت را محدود. مقادیر عادی دست‌نخورده می‌مانند.
+    q = sorted(vals)
+    q1, q3 = q[max(0, (n - 1) // 4)], q[min(n - 1, (3 * (n - 1)) // 4)]
+    iqr = q3 - q1
+    lo, hi = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+    vals = [min(max(v, lo), hi) for v in vals]
+    ws = [float(x) for x in (weights if weights is not None and len(weights) == n
+                            else [])] or [1.0] * n
+    sw = sum(ws)
+    mx = sum(i * w for i, w in enumerate(ws)) / sw       # مرکز زمانِ وزنی
+    my = sum(v * w for v, w in zip(vals, ws)) / sw
+    sxx = sum(w * (i - mx) ** 2 for i, w in enumerate(ws))
+    # توجه: i باید در همان genexpr از enumerate بیاید — متغیر جهانیِ سرریزشده
+    # (حلقهٔ FIELD_SOURCES) وگرنه بی‌صدا شیب را صفر می‌کند
+    sxy = sum(w * (i - mx) * (v - my) for i, (v, w) in enumerate(zip(vals, ws)))
     slope = sxy / sxx if sxx else 0.0
-    span = max(vals) - min(vals)
-    norm = slope * (n - 1) / span if span > 1e-12 else 0.0
+    scale = _median([abs(v) for v in vals])
+    norm = slope * (n - 1) / scale if scale > 1e-12 else 0.0
     lab = ("قوی صعودی" if norm >= 0.5 else "صعودی" if norm >= 0.15
            else "قوی نزولی" if norm <= -0.5 else "نزولی" if norm <= -0.15 else "خنثی")
     return lab, round(norm, 2)
@@ -581,14 +675,16 @@ def _volatility_trend(series, window: int = TREND_WINDOW_DEFAULT) -> tuple[str |
 
 
 def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
-                        price=None, ratio=None) -> dict:
+                        price=None, ratio=None, power_w=None) -> dict:
     """روند ورود پول و قدرت خریدار از سری‌های **بازه‌ای** — بین export و شبیه‌سازی مشترک.
 
-    flow = ورود پول ریالیِ هر بازه (اختلاف تجمعی‌های حقیقی × قیمت پایانی — علامت‌دار)
-    power = قدرت خریدارِ هر بازه (سرانه خرید بازه ÷ سرانه فروش بازه)
+    flow = نرخ ورود پول ریالیِ هر بازه (Δrbv−Δrsv)×pc÷Δt — ریال/دقیقه (علامت‌دار)
+    power = قدرت خریدارِ هر بازه (Δrbv/Δrbc)÷(Δrsv/Δrsc)؛ هرس‌شده به POWER_CLIP
+    power_w = وزن هر نمونهٔ قدرت (ارزش معاملات بازه) — رگرسیون وزنی
     رگرسیون روی سری بازه‌ای جهت واقعی تغییر پول را می‌گوید؛ رگرسیون روی منحنی
-    تجمعی (روش قبلی) تقریباً همیشه «صعودی» می‌داد چون منحنی از نویز ابتدای جلسه
-    به مقدار نهایی همگرا می‌شود — اشکال گزارش‌شدهٔ کاربر (درخواست فرمول).
+    تجمعی (روش قدیمی‌تر) تقریباً همیشه «صعودی» می‌داد چون منحنی از نویز ابتدای
+    جلسه به مقدار نهایی همگرا می‌شود. بهنجارش برچسب با میانهٔ |مقدار| است نه
+    دامنهٔ max−min — بازهٔ پرت دیگر کل برچسب را خنثی نمی‌کند (خواست کاربر).
 
     price = سری قیمت پایانی هر نمونه — «روند نوسان قیمت پایانی»: پراکندگی
     پنجرهٔ N نمونهٔ اخیر در برابر N نمونهٔ قبل‌تر.
@@ -599,8 +695,9 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
     fs, ps = list(flow)[-w:], list(power)[-w:]
     f_ses, f_ses_n = _trend_label(flow)
     f_rec, f_rec_n = _trend_label(fs)
-    p_ses, p_ses_n = _trend_label(power)
-    p_rec, p_rec_n = _trend_label(ps)
+    pw = list(power_w)[-w:] if power_w and len(power_w) >= len(ps) else None
+    p_ses, p_ses_n = _trend_label(power, pw)
+    p_rec, p_rec_n = _trend_label(ps, pw)
     pv_lab, pv_val = _volatility_trend(price, w) if price else (None, None)
     fv_lab, fv_val = _volatility_trend(flow, w)
     rs = list(ratio)[-w:] if ratio else []
@@ -646,13 +743,18 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
 
     فرمول‌ها (بازنویسی به درخواست کاربر — روش تجمعیِ قبلی اشکال داشت):
       ΔX_k = X_k − X_{k−1}          اختلاف مقادیر تجمعی دو نمونهٔ پیوسته (بازه k)
+      Δt_k                          فاصلهٔ زمانی دو نمونه از fetch_hms (دقیقه) —
+                                    بازهٔ اول از 08:45 سنجیده می‌شود
       w_k = Δtval_k ≥ 0             وزن بازه = ارزش معاملات همان بازه (ریال)
-      ورود پول بازه‌ای:  flow_k = (Δrbv_k − Δrsv_k) × pc_k      (ریال، علامت‌دار)
+      ورود پول بازه‌ای:  flow_k = (Δrbv_k − Δrsv_k) × pc_k ÷ Δt_k   (ریال/دقیقه)
+        نرمال‌سازی به زمان — بازهٔ اولِ بلند (انباشت مزایده) و فاصله‌های جمع‌آور
+        دیگر کل دامنهٔ سری را منفجر نمی‌کنند؛ بازهٔ ساکت = صفر (در سری می‌ماند)
       قدرت خرید بازه‌ای: power_k = (Δrbv_k/Δrbc_k) ÷ (Δrsv_k/Δrsc_k)
-                         فقط بازه‌هایی که Δتعداد خریدار و فروشنده هر دو > 0
-      روند = برچسب رگرسیون خطی سری بازه‌ای (کل جلسه / N نمونهٔ اخیر) — روش قبلی
-             رگرسیون روی منحنی تجمعی بود که همگرا به مقدار نهایی‌اش است و تقریباً
-             همیشه «صعودی» می‌داد.
+                         فقط بازه‌های دارای معامله؛ هرس به ۰٫۰۵–۲۰ (پرتِ سرانهٔ
+                         بازه‌های با ۱–۲ کد جدید = نویز، نه روند)
+      روند = رگرسیون خطی سری بازه‌ای (کل جلسه / N نمونهٔ اخیر) — قدرت خرید وزنی
+             (وزن = w_k)؛ بهنجارش برچسب با میانهٔ |مقدار| نه دامنهٔ max−min تا
+             یک بازهٔ پرت همه‌چیز را «خنثی» نکند (اشکال گزارش‌شدهٔ کاربر).
       میانگین وزنی از ابتدای جلسه = Σ(مقدار بازه‌ای × w_k) ÷ Σw_k:
         سرانه خرید/فروش وزنی از بازه‌های دارای معامله حقیقی همان سمت؛
         قدرت خرید وزنی = سرانه خرید وزنی ÷ سرانه فروش وزنی (سپس علامت‌دار —
@@ -662,60 +764,59 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
         یکنواخت — نویز ابتدای جلسه ندارد).
     """
     con = sqlite3.connect(str(raw_db))
+    con.row_factory = sqlite3.Row
     try:
         rows = con.execute(
             "SELECT buy_i_volume, sell_i_volume, buy_counti, sell_counti, "
-            "buy_countn, sell_countn, tval, pc, pl "
+            "buy_countn, sell_countn, tval, pc, pl, fetch_hms "
             "FROM raw_snapshots WHERE date_jalali = (SELECT MAX(date_jalali) "
             "FROM raw_snapshots) ORDER BY id"
         ).fetchall()
     finally:
         con.close()
-    flow, power, price, ratio = [], [], [], []
+    flow, power, power_w, price, ratio = [], [], [], [], []
     curve: dict[str, list] = {}
-    prev = (0, 0, 0, 0, 0, 0, 0)   # تجمعی‌های نمونهٔ قبل: rbv,rsv,rbc,rsc,lbc,lsc,tval
-    for rbv, rsv, rbc, rsc, lbc, lsc, tval, close_p, last_p in rows:
-        rbv, rsv, tval = (x or 0 for x in (rbv, rsv, tval))
-        rbc, rsc, lbc, lsc = (x or 0 for x in (rbc, rsc, lbc, lsc))
-        px = float(close_p or 0) or float(last_p or 0)
-        if px:
-            price.append(px)   # سری قیمت پایانی — روند نوسان قیمت
-        if tval and px:
-            ratio.append((rbv - rsv) * px / tval * 100)   # نسبت تجمعی — میانگین نسبت
-        # اختلاف با نمونهٔ قبل → مقادیر بازه‌ای (نمونهٔ اول = کل تا آن لحظه)
-        prbv, prsv, prbc, prsc, plbc, plsc, ptval = prev
-        drbv, drsv = rbv - prbv, rsv - prsv
-        drbc, drsc = rbc - prbc, rsc - prsc
-        dlbc, dlsc = lbc - plbc, lsc - plsc
-        w = max(tval - ptval, 0)   # وزن بازه = ارزش معاملات همان فاصله
-        prev = (rbv, rsv, rbc, rsc, lbc, lsc, tval)
-        # سری روندها — بازه‌ای (بدون شرط وزن؛ حتی بازهٔ بدون معامله = صفر)
-        if px and (drbv or drsv):
-            flow.append((drbv - drsv) * px)   # ورود پول بازه‌ای (ریال، علامت‌دار)
-        if drbc > 0 and drsc > 0:
-            power.append((drbv / drbc) / (drsv / drsc))   # قدرت خرید بازه‌ای
-        if not w:
+    p_row = None
+    for r in rows:
+        # مقادیر بازه‌ای — فرمول واحد با شبیه‌سازی (_interval_qtys)
+        q = _interval_qtys(p_row, r)
+        if q["px"]:
+            price.append(q["px"])           # سری قیمت پایانی — روند نوسان قیمت
+        if q["flow_rate"] is not None:
+            flow.append(q["flow_rate"])     # نرخ ورود پول بازه (ریال/دقیقه) — بازهٔ ساکت = صفر
+        if q["power"] is not None and q["w"] > 0:
+            # هرس پرت سرانهٔ بازه (Δتعداد کد ۱–۲ = نویز) + وزن = ارزش معاملات بازه
+            power.append(min(max(q["power"], POWER_CLIP[0]), POWER_CLIP[1]))
+            power_w.append(q["w"])
+        if q["ratio"] is not None:
+            ratio.append(q["ratio"])        # نسبت تجمعی — میانگین نسبت
+        if not q["w"]:
+            p_row = r
             continue
         # میانگین‌های وزنی «از ابتدای جلسه» — مقدار بازه‌ای × وزن بازه
-        if tval and px:
-            curve.setdefault("avg_session_total_value", []).append((tval, w))
-            curve.setdefault("avg_session_real_buy_value", []).append((drbv * px, w))
-            curve.setdefault("avg_session_real_sell_value", []).append((drsv * px, w))
-        if drbc > 0:
-            curve.setdefault("avg_session_per_capita_buy", []).append((drbv / drbc, w))
-        if drsc > 0:
-            curve.setdefault("avg_session_per_capita_sell", []).append((drsv / drsc, w))
-        curve.setdefault("avg_session_real_buy_count", []).append((max(drbc, 0), w))
-        curve.setdefault("avg_session_real_sell_count", []).append((max(drsc, 0), w))
-        curve.setdefault("avg_session_legal_buy_count", []).append((max(dlbc, 0), w))
-        curve.setdefault("avg_session_legal_sell_count", []).append((max(dlsc, 0), w))
+        if q["tval"] and q["px"]:
+            curve.setdefault("avg_session_total_value", []).append((q["tval"], q["w"]))
+            curve.setdefault("avg_session_real_buy_value", []).append((q["drbv"] * q["px"], q["w"]))
+            curve.setdefault("avg_session_real_sell_value", []).append((q["drsv"] * q["px"], q["w"]))
+        if q["drbc"] > 0:
+            curve.setdefault("avg_session_per_capita_buy", []).append((q["drbv"] / q["drbc"], q["w"]))
+        if q["drsc"] > 0:
+            curve.setdefault("avg_session_per_capita_sell", []).append((q["drsv"] / q["drsc"], q["w"]))
+        dlbc = (r["buy_countn"] or 0) - ((p_row["buy_countn"] or 0) if p_row else 0)
+        dlsc = (r["sell_countn"] or 0) - ((p_row["sell_countn"] or 0) if p_row else 0)
+        curve.setdefault("avg_session_real_buy_count", []).append((max(q["drbc"], 0), q["w"]))
+        curve.setdefault("avg_session_real_sell_count", []).append((max(q["drsc"], 0), q["w"]))
+        curve.setdefault("avg_session_legal_buy_count", []).append((max(dlbc, 0), q["w"]))
+        curve.setdefault("avg_session_legal_sell_count", []).append((max(dlsc, 0), q["w"]))
+        p_row = r
 
     def _wavg(key: str) -> float | None:
         pairs = curve.get(key) or []
         sw = sum(w for _, w in pairs)
         return sum(v * w for v, w in pairs) / sw if pairs and sw else None
 
-    out = _trends_from_series(flow, power, window, price=price, ratio=ratio)
+    out = _trends_from_series(flow, power, window, price=price, ratio=ratio,
+                              power_w=power_w or None)
     for key in ("avg_session_total_value", "avg_session_real_buy_count",
                 "avg_session_real_sell_count", "avg_session_legal_buy_count",
                 "avg_session_legal_sell_count", "avg_session_real_buy_value",
@@ -912,6 +1013,32 @@ def latest_bank_times(root: Path) -> dict:
     return out
 
 
+_LIVE_CACHE: dict[str, tuple[float, dict | None]] = {}
+_LIVE_TTL = 60.0     # ثانیه — هر نماد حداکثر هر دقیقه از لایو گرفته می‌شود
+
+
+def _live_snapshot(name: str, ins_code: str) -> dict | None:
+    """یک نمونهٔ لحظه‌ای برای نمادِ بدون بانک خام (دابور/اهرم — خواست کاربر).
+
+    همان fetch_raw جمع‌آور؛ کش ۶۰ثانیه‌ای تا هر درخواست /data سه endpoint
+    نزند. خطای شبکه/API → None (با همان کش تا TTL بعدی تلاش می‌شود)."""
+    import time as _t
+    now = _t.monotonic()
+    hit = _LIVE_CACHE.get(name)
+    if hit and now - hit[0] < _LIVE_TTL:
+        return hit[1]
+    snap = None
+    if ins_code:
+        try:
+            from early_warning.data_collector import MarketDataCollector  # noqa: PLC0415
+            from raw_collector import fetch_raw  # noqa: PLC0415
+            snap = fetch_raw(MarketDataCollector({}), ins_code)
+        except Exception:
+            snap = None   # شبکه/API در دسترس نیست — وضعیت «بدون بانک خام» می‌ماند
+    _LIVE_CACHE[name] = (now, snap)
+    return snap
+
+
 def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
     """ساخت payload کامل داشبورد از بانک‌های خام پروژهٔ root.
 
@@ -937,6 +1064,7 @@ def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
         }
 
         raw_db = root / "data" / "raw" / f"raw_{name}.sqlite"
+        r = None
         if raw_db.exists():
             con = sqlite3.connect(str(raw_db))
             con.row_factory = sqlite3.Row
@@ -948,16 +1076,23 @@ def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
                 ).fetchone()
             finally:
                 con.close()
-            if r is not None:
-                _compute_row(row, name, s, root, raw_db, r)
-                try:
-                    row.update(_session_trends(raw_db, trend_window))
-                except sqlite3.Error:
-                    pass  # بانک قفل/خراب — روند خالی می‌ماند
-            else:
-                row["data_status"] = "بدون دادهٔ امروز"
+        if r is not None:
+            _compute_row(row, name, s, root, raw_db, r)
+            try:
+                row.update(_session_trends(raw_db, trend_window))
+            except sqlite3.Error:
+                pass  # بانک قفل/خراب — روند خالی می‌ماند
         else:
-            row["data_status"] = "بدون بانک خام"
+            # نماد بدون بانک خام/دادهٔ امروز (مثل دابور و اهرم — خواست کاربر):
+            # یک نمونهٔ لحظه‌ای مستقیم از لایو بگیر تا سطر کاملاً خالی نماند
+            snap = _live_snapshot(name, str(s.get("ins_code", "")))
+            if snap is not None:
+                _compute_row(row, name, s, root, raw_db, snap)
+                row["data_status"] = "لحظه‌ای (بدون بانک خام)"   # روند جلسه ندارد
+            else:
+                row["data_status"] = ("بدون بانک خام" if not raw_db.exists()
+                                      else "بدون دادهٔ امروز")
+        row["symbol"] = name   # حتی بدون داده هم نماد باید در جدول دیده شود
         rows.append(row)
 
     return {
