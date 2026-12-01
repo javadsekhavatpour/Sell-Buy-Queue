@@ -469,6 +469,7 @@ DashPanels.init({
     buildHHead(); render();
   },
   onChange: () => { renderPresetButtons(); render(); },
+  cols: () => visible.slice(),   // برای «📥 ستون‌های فعلیِ جدول» در ویرایش پریست
   symbols: () => DATA ? DATA.symbols.map(s => s.name) : [],
   apiBase: "",   // همان‌مبدأ — پرتفوی/شروط/پریست‌ها با data/ui_state.json سرور همگام می‌مانند
 });

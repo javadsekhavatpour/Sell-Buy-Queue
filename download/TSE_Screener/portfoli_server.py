@@ -143,6 +143,64 @@ _RAW_COLS = ("fetch_time", "fetch_hms", "date_jalali", "symbol", "ins_code",
 _ARENA_SAMPLERS: dict = {}
 
 
+def _ins_cache_put(cf: Path, cache: dict, name: str, ins: str) -> None:
+    """ثبت کد نماد در کش data/ins_codes.json — دفعهٔ بعد بدون شبکه."""
+    try:
+        cache[name] = {"ins_code": str(ins), "ts": int(time.time())}
+        cf.parent.mkdir(parents=True, exist_ok=True)
+        cf.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _arena_resolve_ins(root: Path, name: str) -> str | None:
+    """ins_code نماد را از چند منبع پیدا می‌کند (نمادهای تازهٔ پرتفوی مثل فکور):
+
+    ۱) کش data/ins_codes.json  ۲) config/symbols.json  ۳) جستجوی آنلاین TSETMC
+    (searchapi — از داخل ایران باز می‌شود). ناموفق → None؛ کاربر می‌تواند کد را
+    دستی در فیلد «کد نماد» پرتفوی وارد کند و دکمهٔ جمع‌آوری آن را می‌فرستد.
+    """
+    import time
+    name = (name or "").strip()
+    if not name:
+        return None
+    cf = root / "data" / "ins_codes.json"
+    cache: dict = {}
+    try:
+        cache = json.loads(cf.read_text(encoding="utf-8")) if cf.exists() else {}
+        hit = cache.get(name)
+        if hit and hit.get("ins_code"):
+            return str(hit["ins_code"])
+    except Exception:
+        cache = {}
+    try:   # ۲) پیکربندی پروژه
+        cfg = json.loads((root / "config" / "symbols.json").read_text(encoding="utf-8"))["symbols"]
+        s = next((x for x in cfg if x.get("name") == name and x.get("ins_code")), None)
+        if s:
+            _ins_cache_put(cf, cache, name, str(s["ins_code"]))
+            return str(s["ins_code"])
+    except Exception:
+        pass
+    try:   # ۳) جستجوی آنلاین TSETMC — اولین نتیجهٔ هم‌نام
+        import urllib.request as _ur
+        q = urllib.parse.quote(name)
+        url = ("https://searchapi.tsetmc.com/api/Search/GetSecuritiesSearch"
+               f"?sai=0&ftrt=0&t=0&q={q}")
+        req = _ur.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with _ur.urlopen(req, timeout=10) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        lst = d.get("instrumentList") or d.get("data") or []
+        for it in lst:
+            ins = str(it.get("insCode") or it.get("inscode") or "")
+            nm = str(it.get("lVal18AFC") or it.get("lVal18") or it.get("title") or "")
+            if ins and (name in nm or nm in name):
+                _ins_cache_put(cf, cache, name, ins)
+                return ins
+    except Exception:
+        pass
+    return None
+
+
 def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
     """حلقهٔ نمونه‌گیری لحظه‌ای tradersarena → درج در بانک خامِ نماد.
 
@@ -163,7 +221,14 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
     con.commit()
     st = _ARENA_SAMPLERS.setdefault(name, {"running": True, "samples": 0,
                                            "last": None, "stop": False})
-    last_key = None
+    # آخرین (تاریخ، ساعت) بانک — تا بعد از ری‌استارت سرور، همان اسنپ‌شاتِ
+    # بسته‌بازار دوباره درج نشود
+    try:
+        r0 = con.execute("SELECT date_jalali, fetch_hms FROM raw_snapshots "
+                         "ORDER BY id DESC LIMIT 1").fetchone()
+        last_key = (r0[0], r0[1] or "") if r0 else None
+    except sqlite3.Error:
+        last_key = None
     try:
         while not st.get("stop"):
             row = exp._arena_row(ins_code, name)
@@ -208,6 +273,9 @@ def _replay_frames(root: Path, symbol: str, date: str | None, max_frames: int,
     نمونه‌های همان لحظه اجرا می‌کند و _meta برای نمایش داشبورد بازسازی می‌شود.
     بازپخش تک‌نمادِ بدون تاریخ → بهترین روزِ خودِ همان نماد (_symbol_best_day).
     """
+    # پوشهٔ ریشهٔ پروژه (--root) ممکن است پیش‌تر در sys.path درج شده باشد و
+    # نسخهٔ قدیمی portfoli_sim از آنجا لود شود — نسخهٔ همین‌پوشه باید برنده باشد
+    sys.path.insert(0, str(HERE))
     import portfoli_sim as psim  # noqa: PLC0415  (تنبل — فقط برای بازپخش)
     if symbol and not date:
         date = _symbol_best_day(root, symbol)
@@ -555,17 +623,18 @@ class Handler(BaseHTTPRequestHandler):
                 interval = min(max(int(p.get("interval", ["30"])[0]), 10), 300)
             except ValueError:
                 interval = 30
-            cfg = {}
-            try:
-                cfg = json.loads((self.root / "config" / "symbols.json")
-                                 .read_text(encoding="utf-8"))["symbols"]
-            except Exception:
-                pass
-            info = next((s for s in cfg if s.get("name") == name), None)
-            if not name or not info or not info.get("ins_code"):
-                self._send(404, json.dumps({"error": "نماد یا ins_code در config/symbols.json نیست"},
-                                           ensure_ascii=False).encode("utf-8"),
-                           "application/json; charset=utf-8")
+            # کد نماد: پارامتر ins → کش/pیکربندی → جستجوی TSETMC (نماد تازهٔ پرتفوی)
+            ins = (p.get("ins", [""])[0] or "").strip()
+            if not ins:
+                ins = _arena_resolve_ins(self.root, name) or ""
+            if not name or not ins:
+                self._send(404, json.dumps({
+                    "error": "کد نماد (ins_code) پیدا نشد — در پنل پرتفوی، فیلد "
+                             "«کد نماد» را برای «" + (name or "?") + "» پر کنید "
+                             "(از نشانی صفحهٔ نماد در tsetmc.com یا tradersarena.ir قابل برداشتن است)",
+                    "symbol": name},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
                 return
             st = _ARENA_SAMPLERS.get(name)
             if act == "stop" and st:
@@ -585,11 +654,11 @@ class Handler(BaseHTTPRequestHandler):
                            "application/json; charset=utf-8")
                 return
             th = threading.Thread(target=_arena_sampler,
-                                  args=(self.root, name, str(info["ins_code"]), interval),
+                                  args=(self.root, name, str(ins), interval),
                                   daemon=True, name=f"arena-{name}")
             th.start()
             self._send(200, json.dumps({
-                "ok": True, "started": name, "interval": interval,
+                "ok": True, "started": name, "interval": interval, "ins_code": str(ins),
                 "note": "هر ~۳۰ ثانیه یک نمونهٔ کامل به raw_نماد.sqlite اضافه می‌شود؛ "
                         "بازپخش و جدول لایو همین نماد از فریم بعد از همین بانک می‌خوانند.",
                 "sampler": _ARENA_SAMPLERS.get(name)},

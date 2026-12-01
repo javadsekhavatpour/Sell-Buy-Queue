@@ -272,6 +272,11 @@ function ensureView(){
       <span class="dp-chip" id="dp-pf-sum">جمع وزن: —</span>
     </div>
     <div id="dp-pf-list"></div>
+    <div class="dp-row">
+      <button class="dp-btn primary" id="dp-pf-collect" title="برای همهٔ نمادهای پرتفوی، نمونه‌گیری لحظه‌ای از tradersarena.ir را روشن می‌کند — هر ~۳۰ ثانیه یک نمونهٔ کامل (قیمت‌ها، ۵ ردیف خرید/فروش، خریدار/فروشندهٔ حقیقی و حقوقی) در بانک خام همان نماد ثبت می‌شود؛ از همان لحظه بازپخش و جدولِ نمادهایی که جمع‌آور نداشتند (مثل فکور) هم کار می‌کند">💾 جمع‌آوری لحظه‌ای پرتفوی</button>
+      <button class="dp-btn" id="dp-pf-collect-stop" title="توقف همهٔ نمونه‌گیرهای روشن">⏹ توقف جمع‌آوری</button>
+    </div>
+    <div class="dp-note" id="dp-pf-collect-status">با زدن «💾 جمع‌آوری لحظه‌ای پرتفوی»، برای هر نماد کد نماد (ins_code) از کش/پیکربندی/جستجوی TSETMC پیدا می‌شود؛ اگر پیدا نشد، آن را در فیلد «کد نماد» همان ردیف وارد کنید و دوباره بزنید. (سابقهٔ روزهای گذشتهٔ tradersarena فقط با لاگین پولی است — اسکریپت arena_history_xlsx.py کنار پروژه)</div>
   </div>`;
   document.body.appendChild(viewEl);
   // تب‌ها
@@ -317,6 +322,49 @@ function ensureView(){
     const used = new Set(pf.items.map(i => i.name));
     const name = (adapter.symbols ? adapter.symbols() : []).find(n => !used.has(n)) || "";
     pf.items.push({name, weight: 0}); save(LS_PF, pf); renderPf(); notifyPf();
+  });
+  /* جمع‌آوری لحظه‌ای tradersarena برای همهٔ نمادهای پرتفوی — درخواست کاربر:
+     «یک دکمه ذخیره در هنگام ساخت پرتفوی» تا بانک خام از دادهٔ آنلاین پر شود */
+  const pfStatus = () => viewEl.querySelector("#dp-pf-collect-status");
+  viewEl.querySelector("#dp-pf-collect").addEventListener("click", async () => {
+    const st = pfStatus();
+    const base = apiBaseNow();
+    if (base === null || base === undefined){
+      st.textContent = "این صفحه بدون سرور باز شده (فایل خالی) — نمونه‌گیری از مرورگر ممکن نیست؛ سرور را با portfoli_server.py بالا بیاورید";
+      return;
+    }
+    const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
+    if (!names.length){ st.textContent = "اول نمادهای پرتفوی را وارد کنید"; return; }
+    st.innerHTML = "در حال شروع نمونه‌گیری…";
+    const out = [];
+    for (const nm of names){
+      const it = pf.items.find(i => (i.name || "").trim() === nm) || {};
+      try{
+        const q = "symbol=" + encodeURIComponent(nm) +
+                  (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "");
+        const r = await fetch(base + "/api/arena_collect?" + q, {cache: "no-store"});
+        const j = await r.json();
+        if (j.error) out.push(`✗ ${nm}: ${j.error}`);
+        else if (j.already) out.push(`↻ ${nm}: در حال نمونه‌گیری — ${(j.sampler || {}).samples || 0} نمونه، آخرین: ${(j.sampler || {}).last || "—"}`);
+        else out.push(`✓ ${nm}: شروع شد (کد ${j.ins_code}) — هر ~۳۰ ثانیه یک نمونهٔ کامل به بانک خامش اضافه می‌شود`);
+      }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست — portfoli_server.py را بالا بیاورید`); }
+    }
+    st.innerHTML = out.join("<br>");
+  });
+  viewEl.querySelector("#dp-pf-collect-stop").addEventListener("click", async () => {
+    const st = pfStatus();
+    const base = apiBaseNow();
+    if (base === null || base === undefined) return;
+    const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
+    const out = [];
+    for (const nm of names){
+      try{
+        await fetch(base + "/api/arena_collect?symbol=" + encodeURIComponent(nm) + "&action=stop",
+                    {cache: "no-store"});
+        out.push(`⏹ ${nm}: متوقف شد`);
+      }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست`); }
+    }
+    st.innerHTML = out.join("<br>");
   });
   return viewEl;
 }
@@ -465,14 +513,24 @@ function renderPresets(){
       <b>${p.title || "بی‌عنوان"}</b>
       <span class="dp-chip">${n} فیلدِ این صفحه از ${(p.cols || []).length}</span>
       <button class="dp-btn primary" data-pact="apply" data-i="${i}">اعمال روی این صفحه</button>
-      <button class="dp-btn" data-pact="edit" data-i="${i}">ویرایش</button>
-      <button class="dp-btn del" data-pact="del" data-i="${i}">🗑</button>
+      <button class="dp-btn" data-pact="edit" data-i="${i}" title="بازکردن همین پریست در ویرایشگر بالا — تیک‌ها را کم/زیاد کنید و «💾 ذخیره» بزنید">✏️ ویرایش ستون‌ها</button>
+      <button class="dp-btn" data-pact="snap" data-i="${i}" title="به‌جای تیک‌زدن، ستون‌های نمایانِ همین جدول را عیناً داخل این پریست می‌ریزد — بعد تغییرش دهید و «💾 ذخیره» بزنید">📥 ستون‌های فعلیِ جدول</button>
+      <button class="dp-btn del" data-pact="del" data-i="${i}" title="حذف کامل این پریست">🗑 حذف</button>
     </div>`;
   }).join("") : '<div class="dp-note" style="text-align:center;padding:14px">پیش‌فرضی ذخیره نشده — فیلدها را تیک بزنید، عنوان بنویسید و «💾 ذخیره» کنید.</div>';
   lst.querySelectorAll("[data-pact]").forEach(b => b.addEventListener("click", () => {
     const i = Number(b.dataset.i), p = presets[i];
-    if (b.dataset.pact === "del"){ presets.splice(i, 1); save(LS_PRESETS, presets); renderPresets(); }
+    if (b.dataset.pact === "del"){
+      if (!confirm(`پریست «${p.title || "بی‌عنوان"}» حذف شود؟`)) return;
+      presets.splice(i, 1);
+      persistAll(); renderPresets(); notify();
+    }
     else if (b.dataset.pact === "edit"){ editId = p.id; editSet = new Set(p.cols || []); renderPresets(); }
+    else if (b.dataset.pact === "snap"){
+      editId = p.id;
+      editSet = new Set(adapter.cols ? adapter.cols() : (p.cols || []));
+      renderPresets();
+    }
     else {   // اعمال — فقط فیلدهای موجود در این صفحه
       const cols = (p.cols || []).filter(en => faName(en));
       if (!cols.length){ alert("هیچ‌کدام از فیلدهای این پیش‌فرض در این صفحه موجود نیست"); return; }
@@ -491,7 +549,10 @@ function savePreset(){
     presets.push({id: Date.now() + Math.random(), title, cols});
   }
   editId = null; editSet = new Set();
-  save(LS_PRESETS, presets); renderPresets();
+  persistAll(); renderPresets(); notify();
+  // پس از ذخیره همان ستون‌ها روی جدول اعمال شوند تا نتیجه بلافاصله دیده شود
+  const apply = cols.filter(en => faName(en));
+  if (apply.length && adapter.applyCols) adapter.applyCols(apply);
 }
 
 /* ───────── تب پرتفوی ───────── */
@@ -507,7 +568,9 @@ function renderPf(){
     <div class="dp-row">
       <span class="dp-chip">${i + 1}</span>
       <input type="text" data-pf="name" data-i="${i}" value="${it.name || ""}"
-             list="dp-syms" placeholder="نام نماد" style="min-width:130px">
+             list="dp-syms" placeholder="نام نماد" style="min-width:120px">
+      <input type="text" data-pf="ins" data-i="${i}" value="${it.ins || ""}"
+             placeholder="کد نماد (اختیاری)" title="ins_code ۱۸ رقمی — فقط وقتی جستجوی خودکار پیدا نکرد لازم است؛ از نشانی صفحهٔ نماد در tradersarena.ir/tsetmc.com بردارید" style="min-width:110px;direction:ltr;font-size:11px">
       <input type="number" data-pf="weight" data-i="${i}" value="${it.weight ?? 0}"
              step="any" min="0" max="100" title="درصد وزنی سهم در پرتفوی">
       <span class="dp-chip">٪ وزن</span>
@@ -523,8 +586,8 @@ function renderPf(){
       pf.items.splice(i, 1); save(LS_PF, pf); renderPf(); notifyPf();
     });
     else el.addEventListener("change", () => {
-      pf.items[i][el.dataset.pf] = el.dataset.pf === "name"
-        ? el.value.trim() : Number(el.value);
+      const k = el.dataset.pf;
+      pf.items[i][k] = (k === "weight") ? Number(el.value) : el.value.trim();
       save(LS_PF, pf); renderPf(); notifyPf();
     });
   });

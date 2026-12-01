@@ -917,6 +917,7 @@ DashPanels.init({
     syncChooserChecks(); renderAll();
   },
   onChange: () => { renderPresetButtons(); renderAll(); updateRulesChip(); },
+  cols: () => visible.slice(),   // برای «📥 ستون‌های فعلیِ جدول» در ویرایش پریست
   symbols: () => SYMBOLS.map(s => s.name),
   apiBase: () => IS_FILE ? API_BASE() : "",   // همگام‌سازی تعریف‌ها با data/ui_state.json سرور (تنبل — بعد از تعریف API_BASE)
   seed: [   // پریست‌های آغازین بار اول — همان «پیش‌فرض ۱» و «روند جلسه» قبلی

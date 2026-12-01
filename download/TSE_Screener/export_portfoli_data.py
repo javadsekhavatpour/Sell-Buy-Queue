@@ -367,7 +367,13 @@ def _daily_rows(db_path: Path, today: str | None, symbol: str | None = None,
                  f"(SELECT MAX(id) FROM {table} GROUP BY date_jalali) "
                  "ORDER BY date_jalali DESC")
             args = []
-        rows = con.execute(q, args).fetchall()
+        try:
+            rows = con.execute(q, args).fetchall()
+        except sqlite3.Error:
+            # نمادِ تازهٔ پرتفوی (مثل فکور) در بانک سابقه نیست و بانک خامِ او
+            # ستون‌های سابقه (buy_i_value و…) را ندارد → آمار چندروزه None
+            # می‌ماند تا جمع‌آوری سابقه پرش کند — نباید بازپخش/جدول بشکند
+            rows = []
     finally:
         con.close()
     if today:

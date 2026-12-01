@@ -52,12 +52,27 @@ def collect_day(root: Path, date: str | None) -> tuple[str, dict, dict]:
     بدون تاریخ، ابتدا بیشینهٔ تاریخ روی «همهٔ» بانک‌ها محاسبه می‌شود (دور اول)
     و بعد سطرها جمع می‌شوند (دور دوم) — قبلاً تاریخ، برآیند ترتیب فهرست نمادها
     بود و بانکی که روزِ جدیدتری داشت همهٔ نمادهای قبلی را خالی می‌گذاشت.
+    فهرست نمادها = پیکربندی + «همهٔ بانک‌های موجود» — بانک‌هایی که در
+    symbols.json نیستند (نماد تازهٔ پرتفوی مثل فکور که با نمونه‌گیر
+    tradersarena ساخته می‌شود) هم همین‌جا جمع می‌شوند وگرنه بازپخش‌شان
+    «داده‌ای نیست» می‌شد با اینکه بانک‌شان پر است.
     """
-    cfg = json.loads((root / "config" / "symbols.json").read_text(encoding="utf-8"))["symbols"]
+    try:
+        cfg = json.loads((root / "config" / "symbols.json").read_text(encoding="utf-8"))["symbols"]
+    except Exception:
+        cfg = []
+    by_name = {s.get("name"): s for s in cfg if s.get("name")}
+    # بانک‌های بیرون از پیکربندی — با کد نمادِ ذخیره‌شده در خود بانک.
+    # «raw_snapshots» (بانک مشترک قدیمی/خالی) بانک تک‌نمادی نیست — رد می‌شود.
+    for db in (root / "data" / "raw").glob("raw_*.sqlite"):
+        name = db.stem.removeprefix("raw_")
+        if name in by_name or name == "snapshots":
+            continue
+        by_name[name] = {"name": name}
     per_symbol: dict[str, list] = {}
     per_cfg: dict[str, dict] = {}
     if date is None:   # دور اول — بیشینهٔ تاریخِ موجود در همهٔ بانک‌های خام
-        for s in cfg:
+        for s in by_name.values():
             if s.get("ok", True) is False and not s.get("ins_code"):
                 continue
             db = root / "data" / "raw" / f"raw_{s['name']}.sqlite"
@@ -70,7 +85,7 @@ def collect_day(root: Path, date: str | None) -> tuple[str, dict, dict]:
                 con.close()
             if row and row[0] and (date is None or str(row[0]) > str(date)):
                 date = str(row[0])
-    for s in cfg:      # دور دوم — جمع سطرهای همان روز از هر بانک
+    for s in by_name.values():   # دور دوم — جمع سطرهای همان روز از هر بانک
         if s.get("ok", True) is False and not s.get("ins_code"):
             continue
         name = s["name"]
@@ -83,9 +98,13 @@ def collect_day(root: Path, date: str | None) -> tuple[str, dict, dict]:
             rows = con.execute(
                 "SELECT * FROM raw_snapshots WHERE date_jalali = ? ORDER BY id", (date,)
             ).fetchall()
+        except sqlite3.Error:
+            rows = []   # بانک قفل/خراب/بدون جدول — بقیهٔ نمادها کافی‌اند
         finally:
             con.close()
         if rows:
+            if not s.get("ins_code"):
+                s = dict(s, ins_code=str(rows[0]["ins_code"] or ""))
             per_symbol[name] = rows
             per_cfg[name] = s
     return date, per_symbol, per_cfg
