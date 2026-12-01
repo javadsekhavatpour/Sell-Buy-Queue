@@ -413,6 +413,40 @@ function ensureView(){
   });
   return viewEl;
 }
+/* خروجی اکسل «چه چیزی ذخیره شده» برای یک نماد — درخواست کاربر برای تست:
+   سطرهای بانک خام + اسنپ‌شات لحظه‌ای + پاسخ خام دقیقه‌ای tradersarena.
+   سطح بالا است چون renderPf (بیرون از ensureView) به آن نیاز دارد. */
+async function exportPfXlsx(i){
+  const it = (typeof pf !== "undefined" && pf.items && pf.items[i]) || {};
+  const name = (it.name || "").trim();
+  const st = document.getElementById("dp-pf-collect-status");
+  if (!st) return;
+  if (!name){ st.textContent = "اول نام نماد را در همان ردیف بنویسید و 📊 را بزنید"; return; }
+  const base = apiBaseNow();
+  if (base === null || base === undefined){
+    st.textContent = "این صفحه بدون سرور باز شده — سرور را با portfoli_server.py بالا بیاورید";
+    return;
+  }
+  st.textContent = `در حال ساخت اکسل «${name}»…`;
+  try{
+    const q = "symbol=" + encodeURIComponent(name) +
+              (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "");
+    const r = await fetch(base + "/api/arena_export?" + q, {cache: "no-store"});
+    if (!r.ok){
+      const j = await r.json().catch(() => null);
+      st.textContent = `✗ ${name}: ` + ((j && j.error) || ("HTTP " + r.status));
+      return;
+    }
+    const b = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(b);
+    a.download = `بانک_${name}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    st.textContent = `✓ اکسل «${name}» دانلود شد — شیت‌ها: «بانک خام» سطرهای ذخیره‌شده، ` +
+      `«اسنپ‌شات لحظه‌ای فعلی»، «پاسخ خام {تاریخ}» عیناً آنچه آدرس histo-momentums می‌دهد، و «گزارش». ` +
+      `همین فایل را برای سازنده بفرستید تا نگاشت کامل شود`;
+  }catch(e){ st.textContent = `✗ ${name}: سرور در دسترس نیست`; }
+}
 const firstNumField = () => {
   const fs = numFields();
   return fs.length ? fs[0].en : null;
@@ -619,6 +653,7 @@ function renderPf(){
       <input type="number" data-pf="weight" data-i="${i}" value="${it.weight ?? 0}"
              step="any" min="0" max="100" title="درصد وزنی سهم در پرتفوی">
       <span class="dp-chip">٪ وزن</span>
+      <button class="dp-btn" data-pf="xlsx" data-i="${i}" title="خروجی اکسل این نماد: سطرهای ذخیره‌شدهٔ بانک خام + اسنپ‌شات لحظه‌ای فعلی + پاسخ خام دقیقه‌ای tradersarena (histo-momentums) — برای دیدن اینکه چه چیزی ذخیره می‌شود؛ همین فایل را برای سازنده بفرستید تا نگاشت کامل شود">📊</button>
       <button class="dp-btn del" data-pf="del" data-i="${i}" title="حذف نماد">🗑</button>
     </div>`).join("")
     : '<div class="dp-note" style="text-align:center;padding:14px">نمادی تعریف نشده — «➕ افزودن نماد» را بزنید. تا وقتی خالی است، جداول همان فهرست ثابت قبلی را نشان می‌دهند.</div>');
@@ -630,6 +665,7 @@ function renderPf(){
     if (el.dataset.pf === "del") el.addEventListener("click", () => {
       pf.items.splice(i, 1); save(LS_PF, pf); renderPf(); notifyPf();
     });
+    else if (el.dataset.pf === "xlsx") el.addEventListener("click", () => exportPfXlsx(i));
     else el.addEventListener("change", () => {
       const k = el.dataset.pf;
       pf.items[i][k] = (k === "weight") ? Number(el.value) : el.value.trim();

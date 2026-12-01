@@ -391,6 +391,38 @@ def _minute_items_to_rows(items: list, date_greg: str, name: str,
     return [r for r in rows if r.get("fetch_hms")]
 
 
+def _find_items(payload, depth: int = 0):
+    """اولین لیستِ داده در پاسخ را در هر تودرتویی پیدا می‌کند.
+
+    پاسخ tradersarena ممکن است مستقیم لیست باشد یا زیر کلیدهایی مثل
+    data/items/list — ساختار واقعی هنوز دیده نشده، پس بازگشتی می‌گردیم.
+    لیست‌داخل‌لیست هم باز می‌شود ([[...],[...]] → آیتم‌های درونی).
+    """
+    if depth > 4:
+        return None
+    if isinstance(payload, list):
+        # لیستِ ردیف‌ها — هر آیتم می‌تواند dict یا لیستِ مقادیر یک ردیف باشد؛
+        # خودِ همین لیست برمی‌گردد تا هیچ ردیفی از دست نرود
+        return payload if payload else None
+    if isinstance(payload, dict):
+        for v in payload.values():
+            if isinstance(v, list) and v:
+                return v
+        for v in payload.values():
+            if isinstance(v, dict):
+                r = _find_items(v, depth + 1)
+                if r:
+                    return r
+    return None
+
+
+def _xl_safe(v):
+    """هر مقدار ناشناخته‌ای برای اکسل قابل‌نوشتن شود — dict/list → متن JSON."""
+    if isinstance(v, (dict, list, tuple)):
+        return json.dumps(v, ensure_ascii=False)[:500]
+    return v
+
+
 def _arena_backfill(root: Path, name: str, ins_code: str, cookie: str,
                     days: int, log: list[str]) -> dict:
     """دقیقه‌های گذشتهٔ tradersarena (histo-momentums) → بانک خامِ نماد.
@@ -430,12 +462,7 @@ def _arena_backfill(root: Path, name: str, ins_code: str, cookie: str,
             with _ur.urlopen(req, timeout=25) as resp:
                 body = resp.read().decode("utf-8", errors="replace")
             payload = json.loads(body)
-            items = payload if isinstance(payload, list) else None
-            if items is None:
-                for v in (payload or {}).values() if isinstance(payload, dict) else []:
-                    if isinstance(v, list) and v:
-                        items = v
-                        break
+            items = _find_items(payload)
             if not items:
                 entry["status"], entry["note"] = "empty", "پاسخ بدون داده (روز بازار نبوده؟)"
             else:
@@ -454,9 +481,15 @@ def _arena_backfill(root: Path, name: str, ins_code: str, cookie: str,
                                 [r.get(c) for c in _RAW_COLS])
                 con.commit()
                 entry["status"], entry["inserted"] = "ok", len(new)
-                first = items[0] if isinstance(items[0], dict) else {}
-                keys_sample = sorted(first.keys())[:40] if first else keys_sample
-                entry["note"] = f"{len(rows)} آیتم خوانده شد"
+                first = items[0]
+                if isinstance(first, dict):
+                    keys_sample = sorted(first.keys())[:40]
+                entry["first_item"] = json.dumps(first, ensure_ascii=False)[:400]
+                entry["note"] = (f"{len(items)} آیتم خوانده شد، {len(new)} سطر تازه درج شد"
+                                 if rows else
+                                 f"{len(items)} آیتم هست ولی هیچ کلید شناخته‌شده‌ای "
+                                 "پیدا نشد — پاسخ خام ذخیره شد؛ اکسل 📊 همین نماد را "
+                                 "بگیرید و بفرستید تا نگاشت کامل شود")
         except _ur.HTTPError as e:
             entry["status"] = "auth" if e.code in (401, 403) else "error"
             entry["note"] = f"HTTP {e.code} — کوکی معتبر نیست/منقضی شده" if e.code in (401, 403) \
@@ -770,13 +803,15 @@ class Handler(BaseHTTPRequestHandler):
     root = HERE  # ریشهٔ پروژه — در main از آرگومان ست می‌شود
 
     # ── پاسخ‌ها ──
-    def _send(self, code: int, body: bytes, ctype: str) -> None:
+    def _send(self, code: int, body: bytes, ctype: str, disp: str = "") -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         # اجازهٔ اتصال صفحهٔ file:// به سرور محلی (CORS)
         self.send_header("Access-Control-Allow-Origin", "*")
+        if disp:
+            self.send_header("Content-Disposition", disp)
         self.end_headers()
         self.wfile.write(body)
 
@@ -923,6 +958,116 @@ class Handler(BaseHTTPRequestHandler):
             out["ok"] = True
             self._send(200, json.dumps(out, ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
+        elif path == "/api/arena_export":  # اکسل «چه چیزی ذخیره شده» برای یک نماد
+            p = urllib.parse.parse_qs(qs)
+            name = (p.get("symbol", [""])[0] or "").strip()
+            if not name:
+                self._send(400, json.dumps({"error": "نام نماد لازم است"},
+                            ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+                return
+            db = self.root / "data" / "raw" / f"raw_{name}.sqlite"
+            if not db.exists():
+                self._send(404, json.dumps({
+                    "error": f"بانک خامی برای «{name}» نیست — اول «💾 جمع‌آوری لحظه‌ای» "
+                             "یا «↩ پرکردن سابقهٔ دقیقه‌ای» را بزنید"},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
+            try:
+                from io import BytesIO  # noqa: PLC0415
+                from openpyxl import Workbook  # noqa: PLC0415
+            except ImportError:
+                self._send(500, json.dumps({
+                    "error": "کتابخانهٔ openpyxl نصب نیست — در همان پوشه: "
+                             "pip install openpyxl"},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
+            wb = Workbook()
+            wb.remove(wb.active)
+            notes: list[str] = []
+            con = sqlite3.connect(str(db), check_same_thread=False)
+            # ۱) سطرهای ذخیره‌شدهٔ بانک خام — همان چیزی که بازپخش می‌خواند
+            ws = wb.create_sheet("بانک خام")
+            try:
+                db_rows = con.execute(
+                    f"SELECT {','.join(_RAW_COLS)} FROM raw_snapshots ORDER BY id").fetchall()
+            except sqlite3.Error:
+                db_rows = []
+            ws.append(list(_RAW_COLS))
+            for r in db_rows:
+                ws.append(list(r))
+            notes.append(f"بانک خام: {len(db_rows)} سطر ذخیره‌شده (از جمع‌آوری لحظه‌ای و سابقهٔ دقیقه‌ای)")
+            # ۲) پاسخ خام دقیقه‌ای tradersarena — عیناً آنچه آدرس histo-momentums می‌دهد
+            try:
+                raw_days = con.execute(
+                    "SELECT date_greg, payload FROM arena_momentum_raw ORDER BY date_greg DESC"
+                ).fetchall()
+            except sqlite3.Error:
+                raw_days = []
+            for greg, payload in raw_days:
+                ws2 = wb.create_sheet(f"پاسخ خام {greg}")
+                try:
+                    items = _find_items(json.loads(payload)) or []
+                except Exception:
+                    items = []
+                    ws2.append(["پاسخ غیر JSON — متن خام:"])
+                    ws2.append([str(payload)[:2000]])
+                if items:
+                    first = items[0]
+                    if isinstance(first, dict):
+                        keys = list(first.keys())
+                        ws2.append(keys)
+                        for it in items:
+                            ws2.append([_xl_safe(it.get(k)) for k in keys])
+                        notes.append(f"پاسخ خام {greg}: {len(items)} آیتم — "
+                                     f"ستون‌ها: {', '.join(keys[:25])}"
+                                     + ("…" if len(keys) > 25 else ""))
+                    elif isinstance(first, (list, tuple)):
+                        ws2.append([f"ستون {i+1}" for i in range(len(first))])
+                        for it in items:
+                            vals = list(it) if isinstance(it, (list, tuple)) else [it]
+                            ws2.append([_xl_safe(v) for v in vals])
+                        notes.append(f"پاسخ خام {greg}: {len(items)} آیتم — آرایهٔ خام "
+                                     f"{len(first)} ستونی (این را بفرستید تا نگاشت شود)")
+                    else:
+                        ws2.append(["مقدار"])
+                        for it in items:
+                            ws2.append([_xl_safe(it)])
+                else:
+                    ws2.append(["بدون آیتم قابل استخراج"])
+            if not raw_days:
+                notes.append("پاسخ خامی ذخیره نشده — «↩ پرکردن سابقهٔ دقیقه‌ای» با کوکی هنوز "
+                             "روی این نماد اجرا نشده یا پاسخ نگرفته")
+            con.close()
+            # ۳) اسنپ‌شات لحظه‌ای فعلی از همان endpoint زنده
+            ins = (p.get("ins", [""])[0] or "").strip() or \
+                _arena_resolve_ins(self.root, name) or ""
+            ws3 = wb.create_sheet("اسنپ‌شات لحظه‌ای فعلی")
+            if ins:
+                try:
+                    row = exp._arena_row(str(ins), name)
+                    if row:
+                        for k, v in row.items():
+                            ws3.append([k, v])
+                    else:
+                        ws3.append(["پاسخ زنده خالی بود"])
+                except Exception as e:
+                    ws3.append([f"خطای دریافت زنده: {e}"])
+            else:
+                ws3.append(["کد نماد (ins_code) معلوم نیست — در ردیف پرتفوی پر کنید"])
+            # ۴) گزارش
+            ws4 = wb.create_sheet("گزارش")
+            for ln in notes:
+                ws4.append([ln])
+            ws4.append(["این فایل را برای سازنده بفرستید — با ستون‌های «پاسخ خام» نگاشت "
+                        "کامل و همهٔ اطلاعات لحظه‌ای روز به بانک خام وصل می‌شود"])
+            buf = BytesIO()
+            wb.save(buf)
+            self._send(200, buf.getvalue(),
+                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                       'attachment; filename="bank_export.xlsx"')
         elif path == "/api/ui_state":  # پرتفوی/شروط/پریست‌های مشترک مرورگرها
             f = self.root / "data" / "ui_state.json"
             try:
