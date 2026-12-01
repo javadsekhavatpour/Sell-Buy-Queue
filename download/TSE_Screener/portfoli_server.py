@@ -153,6 +153,27 @@ def _ins_cache_put(cf: Path, cache: dict, name: str, ins: str) -> None:
         pass
 
 
+def _pf_items(root: Path) -> list[dict]:
+    """نمادهای پرتفوی از ui_state.json — به ترتیب وزن نزولی (مثل ترتیب جداول)."""
+    f = root / "data" / "ui_state.json"
+    try:
+        data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except Exception:
+        return []
+    items = ((data or {}).get("pf") or {}).get("items") or []
+    out: list[dict] = []
+    for it in items:
+        if isinstance(it, dict) and (it.get("name") or "").strip():
+            out.append({"name": it["name"].strip(), "ins": (it.get("ins") or "").strip(),
+                        "weight": it.get("weight") or 0})
+    out.sort(key=lambda x: -(x["weight"] or 0))
+    return out
+
+
+def _pf_symbol_names(root: Path) -> list[str]:
+    return [it["name"] for it in _pf_items(root)]
+
+
 def _arena_resolve_ins(root: Path, name: str) -> str | None:
     """ins_code نماد را از چند منبع پیدا می‌کند (نمادهای تازهٔ پرتفوی مثل فکور):
 
@@ -1136,6 +1157,14 @@ class Handler(BaseHTTPRequestHandler):
                 latest = p.get("latest", ["1"])[0] != "0"
                 out = history_dashboard.build_history_data(self.root, syms or None,
                                                            latest_only=latest)
+                # نمادهای پرتفوی (ui_state) اول لیست و با ⭐ — درخواست کاربر:
+                # «داشبورد سابقه از نمادهای پرتفوی استفاده کند»
+                pf_names = _pf_symbol_names(self.root)
+                if pf_names and out.get("symbols"):
+                    rank = {n: i for i, n in enumerate(pf_names)}
+                    out["symbols"].sort(key=lambda s: (rank.get(s["name"], 9_999),))
+                    for s in out["symbols"]:
+                        s["pf"] = s["name"] in rank
                 self._send(200, json.dumps(out, ensure_ascii=False).encode("utf-8"),
                            "application/json; charset=utf-8")
             except Exception as e:
@@ -1199,6 +1228,45 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(xls)
+            except Exception as e:
+                self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+        elif path == "/api/hcollect_pf":  # سابقهٔ روزانهٔ نمادهای پرتفوی ← history.sqlite
+            try:
+                import requests as _rq
+                import history_collector as hc
+                items = _pf_items(self.root)
+                if not items:
+                    self._send(400, json.dumps({
+                        "error": "پرتفوی خالی است — اول در پنل پرتفوی نمادها را وارد کنید"},
+                        ensure_ascii=False).encode("utf-8"),
+                        "application/json; charset=utf-8")
+                    return
+                db = self.root / "data" / "raw" / "history.sqlite"
+                conn = hc.init_db(db)
+                log: list[str] = []
+                okc = 0
+                with _rq.Session() as ses:
+                    for it in items:
+                        name, ins = it["name"], it.get("ins") or ""
+                        if not ins:
+                            ins = _arena_resolve_ins(self.root, name) or ""
+                        if not ins:
+                            log.append(f"✗ {name}: کد نماد پیدا نشد — فیلد «کد نماد» پرتفوی")
+                            continue
+                        try:
+                            res = hc.collect_symbol(ses, conn, name, str(ins), 400)
+                            okc += 1
+                            log.append(f"✓ {name}: +{res.get('added')} روز جدید، "
+                                       f"{res.get('refreshed')} بروزرسانی آخرین روز — "
+                                       f"تا {res.get('newest') or '?'}")
+                        except Exception as e:
+                            log.append(f"✗ {name}: {str(e)[:110]}")
+                conn.close()
+                self._send(200, json.dumps({
+                    "ok": okc > 0, "collected": okc, "total": len(items), "log": log,
+                    "note": "حالا داشبورد سابقه این نمادها را با ⭐ نشان می‌دهد"},
+                    ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             except Exception as e:
                 self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
                            "application/json; charset=utf-8")

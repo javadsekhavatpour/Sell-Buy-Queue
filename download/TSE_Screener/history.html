@@ -96,6 +96,7 @@
     <button id="mode-online" class="on">🌐 آنلاین</button><button id="mode-local">📁 لوکال</button>
   </span>
   <button class="btn" id="btn-collect">⬇ جمع‌آوری سابقه (آنلاین)</button>
+  <button class="btn" id="btn-collect-pf" title="سابقهٔ روزانهٔ نمادهای پرتفوی را از TSETMC می‌گیرد و در بانک سابقه می‌ریزد — بعد از آن همهٔ نمادهای پرتفوی در همین داشبورد با ⭐ ظاهر می‌شوند">⬇ سابقهٔ پرتفوی</button>
   <button class="btn" id="btn-xlsx" title="گزارش اکسل با ستون‌های انتخابی — نماد انتخابی یا همهٔ نمادها">⬇ گزارش اکسل</button>
   <button class="btn" id="btn-hrules" title="داشبورد شروط — گروه ۱ «مقدار ستون» و گروه ۲ «مقایسه ۲ ستونی» (فیلد±عمل±عدد قیاس فیلد±عمل±عدد)؛ روی سطرهای همین جدول سنجیده می‌شود — تعریف‌ها مشترک با دیده‌بان لایو">⚡ شروط</button>
   <button class="btn" id="btn-hpresets" title="داشبورد «پیش‌فرض‌ها» — مجموعه‌ستون با عنوان دلخواه؛ تیکِ گروه = همهٔ فیلدهای گروه؛ تعریف‌ها مشترک با دیده‌بان لایو">🎛 پیش‌فرض‌ها</button>
@@ -137,7 +138,7 @@
 </table>
 </div>
 <div class="log" id="log"></div>
-<script src="dash_panels.js"></script>
+<script src="dash_panels.js?v=6"></script>
 <script>
 // ستون‌های جدول سابقه — (کلید داده، برچسب)؛ مدیریت افزودن/حذف مثل دیده‌بان لایو
 const HCOLS = [
@@ -205,7 +206,8 @@ async function loadData(){
     rowLimit = PAGE;  // نماد تازه ← صفحه‌بندی از اول
     const sel = document.getElementById("sym");
     sel.innerHTML = `<option value="*">همهٔ نمادها</option>` +
-      j.symbols.map(s => `<option>${s.name}</option>`).join("");
+      // نمادهای پرتفوی اول لیست و با ⭐ (پرچم pf از سرور، به ترتیب وزن)
+      j.symbols.map(s => `<option value="${s.name}">${s.name}${s.pf ? " ⭐" : ""}</option>`).join("");
     // از دکمهٔ 📜 کنار نام نماد در دیده‌بان لایو می‌آید — انتخاب همان نماد
     if (symParam && j.symbols.some(s => s.name === symParam)) sel.value = symParam;
     sel.onchange = () => loadData();  // تغییر نماد ← واکشی دوباره با درشت‌نمایی درست
@@ -350,6 +352,25 @@ const fileToB64 = f => new Promise((res, rej) => {
   r.onerror = rej;
   r.readAsDataURL(f);
 });
+/* سابقهٔ روزانهٔ نمادهای پرتفوی — درخواست کاربر: داشبورد سابقه از نمادهای
+   پرتفوی استفاده کند؛ این دکمه سابقهٔ ۴۰۰ روز هر نماد پرتفوی را از TSETMC
+   به بانک سابقه می‌ریزد تا همه در همین داشبورد با ⭐ بیایند */
+document.getElementById("btn-collect-pf").onclick = async () => {
+  const b = document.getElementById("btn-collect-pf"), lg = lgEl;
+  b.disabled = true; b.textContent = "⏳ سابقهٔ پرتفوی…";
+  lg.style.display = "block"; lg.textContent = "گرفتن سابقهٔ روزانهٔ نمادهای پرتفوی از TSETMC…";
+  try{
+    const r = await fetch("/api/hcollect_pf", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: "{}"});
+    const j = await r.json();
+    lg.textContent = "── سابقهٔ پرتفوی ──" +
+      (j.error ? "\n" + j.error : "") +
+      (j.log || []).map(l => "\n" + l).join("") +
+      (j.ok ? `\n${j.collected} از ${j.total} نماد جمع شد — دوباره بازشدن صفحه، نمادها با ⭐ می‌آیند` : "");
+    if (j.ok) await loadData();
+  }catch(e){ lg.textContent = "خطای ارتباط با سرور: " + e; }
+  b.disabled = false; b.textContent = "⬇ سابقهٔ پرتفوی";
+};
 document.getElementById("btn-collect").onclick = async () => {
   const b = btnC, lg = lgEl;
   b.disabled = true;
