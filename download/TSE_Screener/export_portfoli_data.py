@@ -90,7 +90,9 @@ GROUPS = [
         ("حجم فروش حقیقی بازه", "interval_real_sell_volume"),
     ]),
     ("شاخص‌های مشتق", [
-        ("قدرت خریدار", "buyer_power"),
+        # درخواست کاربر ۱۴۰۵-۰۹-۰۸: تفکیک قدرت خرید «تعدادی» از «سرانه‌ای»
+        ("قدرت خرید تعداد (حقیقی)", "buyer_power_count"),
+        ("قدرت خرید سرانه (حقیقی)", "buyer_power"),
         ("سرانه خرید", "per_capita_buy_real"),
         ("سرانه فروش", "per_capita_sell_real"),
         ("ورود/خروج پول حقیقی", "real_money_flow"),
@@ -140,7 +142,7 @@ GROUPS = [
         ("میانگین وزنی ارزش معاملات از ابتدای جلسه", "avg_session_total_value"),
         ("میانگین وزنی سرانه خرید از ابتدای جلسه", "avg_session_per_capita_buy"),
         ("میانگین وزنی سرانه فروش از ابتدای جلسه", "avg_session_per_capita_sell"),
-        ("میانگین وزنی قدرت خرید از ابتدای جلسه", "avg_session_buyer_power"),
+        ("میانگین وزنی قدرت خرید سرانه (حقیقی) از ابتدای جلسه", "avg_session_buyer_power"),
         ("میانگین وزنی تعداد خریدار حقیقی از ابتدای جلسه", "avg_session_real_buy_count"),
         ("میانگین وزنی تعداد فروشنده حقیقی از ابتدای جلسه", "avg_session_real_sell_count"),
         ("میانگین وزنی تعداد خریدار حقوقی از ابتدای جلسه", "avg_session_legal_buy_count"),
@@ -149,8 +151,8 @@ GROUPS = [
         ("میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه", "avg_session_real_sell_value"),
         ("روند ورود پول از ابتدای جلسه", "trend_flow_session"),
         ("روند ورود پول (N نمونهٔ اخیر)", "trend_flow_recent"),
-        ("روند قدرت خریدار از ابتدای جلسه", "trend_power_session"),
-        ("روند قدرت خریدار (N نمونهٔ اخیر)", "trend_power_recent"),
+        ("روند قدرت خرید سرانه (حقیقی) از ابتدای جلسه", "trend_power_session"),
+        ("روند قدرت خرید سرانه (حقیقی) (N نمونهٔ اخیر)", "trend_power_recent"),
         ("روند نوسان قیمت پایانی", "trend_price_volatility"),
         ("روند پول حقیقی", "trend_flow_volatility"),
         ("واژگونی روند", "trend_divergence"),
@@ -210,7 +212,8 @@ FIELD_SOURCES = {
     "per_capita_diff": ("—", "محاسبه: سرانه خرید حقیقی − سرانه فروش حقیقی (ریال)"),
     "real_value_diff": ("—", "محاسبه: ارزش خرید حقیقی − ارزش فروش حقیقی (هم‌مقدار ورود پول ریالی)"),
     "legal_value_diff": ("—", "محاسبه: ارزش خرید حقوقی − ارزش فروش حقوقی (ریال)"),
-    "buyer_power": ("—", "محاسبه: (خرید حقیقی÷تعداد خریدار حقیقی) ÷ (فروش حقیقی÷تعداد فروشنده حقیقی)"),
+    "buyer_power_count": ("—", "محاسبه: تعداد خریدار حقیقی ÷ تعداد فروشنده حقیقی — علامت‌دار: ≥۱ خریدار غالب، ≤−۱ فروشنده غالب (درخواست کاربر ۱۴۰۵-۰۹-۰۸)"),
+    "buyer_power": ("—", "محاسبه: (خرید حقیقی÷تعداد خریدار حقیقی) ÷ (فروش حقیقی÷تعداد فروشنده حقیقی) = سرانه خرید ÷ سرانه فروش — علامت‌دار"),
     "per_capita_buy_real": ("—", "محاسبه: buy_i_volume ÷ buy_counti (سرانه خرید)"),
     "per_capita_sell_real": ("—", "محاسبه: sell_i_volume ÷ sell_counti (سرانه فروش)"),
     "real_money_flow": ("—", "محاسبه: (buy_i_volume − sell_i_volume) × قیمت"),
@@ -281,12 +284,12 @@ DEFAULT_VISIBLE = [
     "last_price", "close_price", "pct_last", "pct_close",
     "best_bid", "bid_volume", "best_ask", "ask_volume",
     "total_volume", "total_value",
-    "buyer_power", "per_capita_buy_real", "per_capita_sell_real",
+    "buyer_power_count", "buyer_power", "per_capita_buy_real", "per_capita_sell_real",
     "real_money_flow", "real_money_flow_ratio",
     "money_flow_ratio_pct", "mf_ratio_5d_pct", "volume_ratio_5d_pct",
     "volume_ratio_30d_pct", "buy_sell_amount_side",
     "buyer_seller_count_ratio", "price_reaction_score", "data_status",
-    "trend_flow_session", "trend_flow_recent", "trend_divergence",
+    "flow_ratio_recent_avg", "trend_flow_session", "trend_flow_recent", "trend_divergence",
     # گروه «تاریخچه» — پیش‌فرض روشن (درخواست کاربر؛ دکمهٔ گروه برای نمایش/حذف سریع)
     "flow_avg5_rial", "flow_avg10_rial", "flow_avg20_rial", "flow_avg30_rial",
     "vol_avg5", "vol_avg10", "vol_avg20", "vol_avg30",
@@ -320,6 +323,24 @@ def _signed_power(ratio: float | None) -> float | None:
     if ratio is None or ratio <= 0:
         return None
     return ratio if ratio >= 1 else -1.0 / ratio
+
+
+def _merged_sample(rows, i: int) -> dict:
+    """نمونهٔ r[i] با نمونه‌های قدیمی‌ترِ همان روز تکمیل می‌شود — هر فیلد None از
+    نخستین مقدار غیرِNone در نمونه‌های قبلِ همان روز پر می‌شود. نمونه‌های ناقص
+    collector (بخش ClientType نیفتاده و امثالش) دیگر فیلد خالی «—» نمی‌سازند؛
+    فیلدهای تجمعی همان جلسه پس از تکمیل همچنان درست‌اند (اشکال بازپخش —
+    درخواست کاربر ۱۴۰۵-۰۹-۰۸). زمان/شناسه‌ها از نمونهٔ خودِ i می‌مانند."""
+    base = dict(rows[i])
+    for k in range(i - 1, -1, -1):
+        empty = [kk for kk, vv in base.items() if vv is None]
+        if not empty:
+            break
+        prev = dict(rows[k])
+        for kk in empty:
+            if prev.get(kk) is not None:
+                base[kk] = prev[kk]
+    return base
 
 
 def _daily_rows(db_path: Path, today: str | None, symbol: str | None = None,
@@ -356,8 +377,12 @@ def _daily_rows(db_path: Path, today: str | None, symbol: str | None = None,
     return rows
 
 
-def _basis_vals(b, raw_db: Path) -> dict:
+def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
     """مقادیر «جلسهٔ قبل» برای سطر دوم داشبورد لایو — از ردیف مبنای روزهای قبل (b).
+
+    prev_row — ردیف «دو جلسهٔ قبل»؛ فقط برای close_dir_prev (جهتِ حرکت پایانی در
+    جلسهٔ قبل: sign(pc_دیروز − pc_دو‌جلسه‌قبل)) که فلش «خلاف جهت» قیمت پایانی
+    (سایز ۲ — درخواست کاربر) به آن نیاز دارد.
 
     فرمول‌ها عیناً همان شاخص‌های لحظه‌ایِ _compute_row است (سرانه، قدرت
     علامت‌دار، ورود پول)؛ فقط ورود پولِ روز مبنا مستقیماً از ارزش‌های روزانهٔ
@@ -381,6 +406,10 @@ def _basis_vals(b, raw_db: Path) -> dict:
         bp = _signed_power((biv / max(bic or 0, 1)) / (siv / max(bsc, 1)))
         if bp is not None:
             out["buyer_power"] = round(bp, 2)
+    if bic and bsc:  # قدرت خرید تعداد جلسهٔ قبل — نسبت تعداد خریدار/فروشنده علامت‌دار
+        bcp = _signed_power(bic / bsc)
+        if bcp is not None:
+            out["buyer_power_count"] = round(bcp, 2)
     if bic or bsc:  # ورود پول — ارزش روزانه دقیق‌تر؛ نبود → حجم×قیمتِ پایانی
         bivv, sivv = get("buy_i_value"), get("sell_i_value")
         if bivv is not None and sivv is not None:
@@ -410,6 +439,12 @@ def _basis_vals(b, raw_db: Path) -> dict:
                     con.close()
             except sqlite3.Error:
                 out["total_value"] = None
+    # جهتِ جلسهٔ قبل — sign(pc_دیروز − pc_دو‌جلسه‌قبل)؛ برای فلش سایز ۲ «خلاف جهت»
+    # قیمت پایانی (درخواست کاربر). صفر = قیمت پایانی دیروز با دو جلسهٔ قبل برابر.
+    if prev_row is not None:
+        pc1 = prev_row["pc"] if (hasattr(prev_row, "keys") and "pc" in prev_row.keys()) else None
+        if pc and pc1 and pc1 != pc:
+            out["close_dir_prev"] = (pc > pc1) - (pc < pc1)
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -514,7 +549,7 @@ def _daily_stats(db_path: Path, today: str | None, symbol: str | None = None) ->
         # برای برچسب سطر دوم داشبورد لایو («میانگین‌های جلسهٔ قبل — تا …»)
         "basis_date": rows[0]["date_jalali"] if rows else None,
         # مقادیر ۸ فیلدِ جلسهٔ قبل برای سطر دوم داشبورد لایو (گروه «جلسهٔ قبل»)
-        "basis_vals": _basis_vals(rows[0], db_path) if rows else None,
+        "basis_vals": _basis_vals(rows[0], db_path, rows[1] if len(rows) > 1 else None) if rows else None,
         "days": len(rows),
     }
 
@@ -674,8 +709,26 @@ def _volatility_trend(series, window: int = TREND_WINDOW_DEFAULT) -> tuple[str |
     return lab, round(rho, 2)
 
 
+def _sign_aware_label(lab, nrm, sgn) -> tuple[str | None, float | None]:
+    """اور کردن برچسب روند با علامتِ تجمعیِ «از ابتدای جلسه» (درخواست کاربر):
+    پول تجمعی منفی ولی رگرسیون خنثی/صعودی → «نزولی»؛ پول تجمعی مثبت ولی
+    خنثی/نزولی → «صعودی». روند قویِ مخالف (|norm| ≥ ۰٫۵ — بازگشت قوی در راه)
+    دست‌نخورده می‌ماند و همان‌جا واژگونی را ستون «میانگین نسبت ورود پول» با
+    چشمک‌زن نشان می‌دهد. هنگام اور، norm دست‌کم |۰٫۱۵| هم‌علامت می‌شود تا رنگ
+    سلول با برچسب بخواند."""
+    if not lab or not sgn:
+        return lab, nrm
+    n = nrm or 0.0
+    if sgn < 0 and lab in ("خنثی", "صعودی") and n < 0.5:
+        return "نزولی", round(-max(abs(n), 0.15), 2)
+    if sgn > 0 and lab in ("خنثی", "نزولی") and n > -0.5:
+        return "صعودی", round(max(abs(n), 0.15), 2)
+    return lab, nrm
+
+
 def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
-                        price=None, ratio=None, power_w=None) -> dict:
+                        price=None, ratio=None, power_w=None,
+                        sess_flow_sign=None, sess_power_sign=None) -> dict:
     """روند ورود پول و قدرت خریدار از سری‌های **بازه‌ای** — بین export و شبیه‌سازی مشترک.
 
     flow = نرخ ورود پول ریالیِ هر بازه (Δrbv−Δrsv)×pc÷Δt — ریال/دقیقه (علامت‌دار)
@@ -686,21 +739,54 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
     جلسه به مقدار نهایی همگرا می‌شود. بهنجارش برچسب با میانهٔ |مقدار| است نه
     دامنهٔ max−min — بازهٔ پرت دیگر کل برچسب را خنثی نمی‌کند (خواست کاربر).
 
+    sess_flow_sign / sess_power_sign — علامتِ تجمعیِ «از ابتدای جلسه» (ورود پول
+    و قدرت خرید وزنی علامت‌دار)؛ برچسب روندِ کل جلسه با آن اور می‌شود: تجمعی
+    منفی هرگز «خنثی/صعودی» نمی‌ماند مگر رگرسیون قوی مخالف داشته باشد (اشکال
+    گزارش‌شدهٔ کاربر: ورود پول منفی، برچسب خنثی).
+
     price = سری قیمت پایانی هر نمونه — «روند نوسان قیمت پایانی»: پراکندگی
     پنجرهٔ N نمونهٔ اخیر در برابر N نمونهٔ قبل‌تر.
-    ratio = سری نسبت ورود پول تجمعی (٪) — فقط مبنای «میانگین نسبت ورود پول».
+    ratio = سری نسبت ورود پول تجمعی (٪) — مبنای «میانگین نسبت ورود پول» و
+    مومنتوم پنجره (میانگین N اخیر − میانگین N قبل‌تر)؛ علامتِ مومنتوم مخالف
+    علامتِ پول تجمعی = flow_ratio_blink (ریبون زرد چشمک‌زن — درخواست کاربر:
+    پول مثبت ولی پنجره در حال کم‌شدن، یا پول منفی ولی مومنتوم مثبت).
     واژگونی = جهت روند پنجرهٔ اخیر معکوس جهت روند کل جلسه — مبنای هایلایت سطر.
     """
     w = max(3, int(window))
     fs, ps = list(flow)[-w:], list(power)[-w:]
     f_ses, f_ses_n = _trend_label(flow)
+    f_ses, f_ses_n = _sign_aware_label(f_ses, f_ses_n, sess_flow_sign)
     f_rec, f_rec_n = _trend_label(fs)
     pw = list(power_w)[-w:] if power_w and len(power_w) >= len(ps) else None
     p_ses, p_ses_n = _trend_label(power, pw)
+    p_ses, p_ses_n = _sign_aware_label(p_ses, p_ses_n, sess_power_sign)
     p_rec, p_rec_n = _trend_label(ps, pw)
     pv_lab, pv_val = _volatility_trend(price, w) if price else (None, None)
     fv_lab, fv_val = _volatility_trend(flow, w)
-    rs = list(ratio)[-w:] if ratio else []
+    rfull = list(ratio) if ratio else []
+    rs = rfull[-w:]
+    # مومنتوم پنجرهٔ نسبت ورود پول — میانگین N اخیر منهای میانگین N قبل‌تر.
+    # پنجرهٔ کامل N+N معمولاً تا اواسط جلسه کامل نمی‌شود؛ حداقل ۸ نمونه و
+    # پنجرهٔ تطبیقی (حداقل ۵، حداکثر N = نصف نمونه‌ها) واکنش سریع‌تر می‌دهد.
+    mom = None
+    if len(rfull) >= 8:
+        w2 = min(w, max(5, len(rfull) // 2))
+        if len(rfull) >= w2 * 2:
+            mom = (sum(rfull[-w2:]) / w2) - (sum(rfull[-w2 * 2:-w2]) / w2)
+    # جهتِ پنجره برای چشمک‌زن (#۶): هم اختلاف دو پنجره و هم شیبِ داخل پنجرهٔ
+    # اخیر (رگرسیون بهنجارش‌شده — «در حال کم‌شدن» حتی وقتی میانگین پنجره هنوز
+    # بالاتر از پنجرهٔ قبل است) سنجیده می‌شود؛ مخالف بودن هرکدام با علامتِ
+    # پول تجمعی = چشمک‌زن. کف نویز: mom ±۰٫۲ واحد٪، شیب |norm| ≥ ۰٫۱۵.
+    dirs = []
+    if mom is not None and abs(mom) >= 0.2:
+        dirs.append(1 if mom > 0 else -1)
+    if len(rfull) >= 4:
+        s_lab, s_norm = _trend_label(rfull[-w2:] if len(rfull) >= 8 else rfull)
+        if s_norm is not None and abs(s_norm) >= 0.15:
+            dirs.append(1 if s_norm > 0 else -1)
+    blink = None
+    if sess_flow_sign and dirs:
+        blink = 1 if any(d != sess_flow_sign for d in dirs) else 0
     out = {
         "trend_flow_session": f_ses,
         "trend_flow_session_val": f_ses_n,
@@ -716,10 +802,12 @@ def _trends_from_series(flow, power, window: int = TREND_WINDOW_DEFAULT,
         "trend_flow_volatility": fv_lab,
         "trend_flow_volatility_val": fv_val,
         "flow_ratio_recent_avg": round(sum(rs) / len(rs), 2) if rs else None,
+        "flow_ratio_recent_mom": round(mom, 2) if mom is not None else None,
+        "flow_ratio_blink": blink,
     }
     names, kind = [], None
     for name, ses, rec in (("ورود پول", out["trend_flow_session"], out["trend_flow_recent"]),
-                           ("قدرت خریدار", out["trend_power_session"], out["trend_power_recent"])):
+                           ("قدرت خرید سرانه", out["trend_power_session"], out["trend_power_recent"])):
         s, r = TREND_SCORE.get(ses, 0), TREND_SCORE.get(rec, 0)
         if s and r and (s > 0) != (r > 0):
             names.append(name)
@@ -777,6 +865,7 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
     flow, power, power_w, price, ratio = [], [], [], [], []
     curve: dict[str, list] = {}
     p_row = None
+    r = None          # بعد از حلقه = آخرین نمونهٔ خام جلسه (برای علامت تجمعی)
     for r in rows:
         # مقادیر بازه‌ای — فرمول واحد با شبیه‌سازی (_interval_qtys)
         q = _interval_qtys(p_row, r)
@@ -815,8 +904,7 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
         sw = sum(w for _, w in pairs)
         return sum(v * w for v, w in pairs) / sw if pairs and sw else None
 
-    out = _trends_from_series(flow, power, window, price=price, ratio=ratio,
-                              power_w=power_w or None)
+    out: dict = {}
     for key in ("avg_session_total_value", "avg_session_real_buy_count",
                 "avg_session_real_sell_count", "avg_session_legal_buy_count",
                 "avg_session_legal_sell_count", "avg_session_real_buy_value",
@@ -832,6 +920,19 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
     bp = (pb / ps_) if pb is not None and ps_ not in (None, 0) else None
     bp = _signed_power(bp) if bp is not None else None
     out["avg_session_buyer_power"] = round(bp, 2) if bp is not None else None
+    # علامت تجمعی «از ابتدای جلسه» — مبنای اور کردن برچسب روند (درخواست کاربر:
+    # ورود پول منفی هرگز «خنثی» نمی‌ماند). ورود پول = rbv−rsv آخرین نمونه
+    # (تجمعی از ابتدای جلسه)؛ قدرت = علامت قدرت وزنی علامت‌دار.
+    sf = sp = None
+    if r is not None:
+        fb = (r["buy_i_volume"] or 0) - (r["sell_i_volume"] or 0)
+        sf = (fb > 0) - (fb < 0)
+    if bp is not None:
+        sp = (bp > 0) - (bp < 0)
+    out.update(_trends_from_series(flow, power, window, price=price, ratio=ratio,
+                                   power_w=power_w or None,
+                                   sess_flow_sign=sf or None,
+                                   sess_power_sign=sp or None))
     return out
 
 
@@ -910,9 +1011,14 @@ def _compute_row(row: dict, name: str, s: dict, root: Path, raw_db: Path, r) -> 
     pc_sell = rsv / max(rsc, 1)
     row["per_capita_buy_real"] = round(pc_buy, 0)
     row["per_capita_sell_real"] = round(pc_sell, 0)
-    # قدرت خریدار — علامت‌دار: خریدار غالب ≥ +۱، فروشنده غالب ≤ −۱ (مثلاً ‎−۱٫۱۹)
+    # قدرت خرید سرانه (حقیقی) — علامت‌دار: خریدار غالب ≥ +۱، فروشنده غالب ≤ −۱
+    # (مثلاً ‎−۱٫۱۹) — سرانه خرید ÷ سرانه فروش
     bp = _signed_power(pc_buy / pc_sell if pc_sell else None)
     row["buyer_power"] = round(bp, 2) if bp is not None else None
+    # قدرت خرید تعداد (حقیقی) — همان قرارداد علامت روی نسبت تعداد خریدار/فروشنده
+    # (درخواست کاربر ۱۴۰۵-۰۹-۰۸: تفکیک قدرت تعدادی از سرانه‌ای)
+    bcp = _signed_power(rbc / rsc if rsc else None)
+    row["buyer_power_count"] = round(bcp, 2) if bcp is not None else None
     flow = (rbv - rsv) * px if px else 0
     row["real_money_flow"] = int(flow) if (rbv or rsv) else None
     # مخرج حقیقی (نه کل بازار): سهم خالص حقیقی از گردشِ خود حقیقی‌ها، بین −۱ تا +۱
@@ -1069,13 +1175,18 @@ def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
             con = sqlite3.connect(str(raw_db))
             con.row_factory = sqlite3.Row
             try:
-                r = con.execute(
+                # همهٔ نمونه‌های روز آخر — برای تکمیل نمونهٔ ناقص از نمونه‌های قبل
+                samples = con.execute(
                     "SELECT * FROM raw_snapshots WHERE date_jalali = "
                     "(SELECT MAX(date_jalali) FROM raw_snapshots) "
-                    "ORDER BY id DESC LIMIT 1"
-                ).fetchone()
+                    "ORDER BY id"
+                ).fetchall()
+            except sqlite3.Error:
+                samples = []   # بانک خالی/بدون جدول — مسیر fallback لحظه‌ای
             finally:
                 con.close()
+            if samples:
+                r = _merged_sample(samples, len(samples) - 1)
         if r is not None:
             _compute_row(row, name, s, root, raw_db, r)
             try:

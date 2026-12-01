@@ -122,8 +122,12 @@ def build_frames(per_symbol: dict, per_cfg: dict, root: Path, date: str,
                     run_ratio[name].append(q["ratio"])
             last_used[name] = i
             row = {en: None for en in exp.ALL_FIELDS}
+            # نمونهٔ ناقص با نمونه‌های قبلِ همان روز تکمیل می‌شود (اشکال فیلدهای
+            # خالی بازپخش — دابور/اهرم/ریتون — درخواست کاربر ۱۴۰۵-۰۹-۰۸)؛
+            # ریاضیِ بازه‌ها بالا با نمونه‌های خامِ واقعیِ متوالی انجام شده است
             exp._compute_row(row, name, per_cfg[name], root,
-                             root / "data" / "raw" / f"raw_{name}.sqlite", rows[i])
+                             root / "data" / "raw" / f"raw_{name}.sqlite",
+                             exp._merged_sample(rows, i))
             row.update(exp._trends_from_series(run_flow[name], run_power[name],
                                                trend_window, price=run_price[name],
                                                ratio=run_ratio[name],
