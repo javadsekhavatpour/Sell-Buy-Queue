@@ -35,9 +35,54 @@ if (!pf || !Array.isArray(pf.items))
   pf = {items: (pf && Array.isArray(pf.items)) ? pf.items : [], only: true};
 const listeners = [];
 const notify = () => listeners.forEach(f => { try{ f(); }catch(e){ /* صفحه */ } });
-const persistRules = () => { save(LS_RULES, rules); };
+const uiTs = () => Number(load("pf_ui_ts_v1")) || 0;
+const persistRules = () => { save(LS_RULES, rules); save("pf_ui_ts_v1", Date.now()); scheduleRemoteSave(); };
 const persistAll = () => { save(LS_RULES, rules); save(LS_RMODE, rulesMode);
-                           save(LS_PRESETS, presets); save(LS_PF, pf); };
+                           save(LS_PRESETS, presets); save(LS_PF, pf);
+                           save("pf_ui_ts_v1", Date.now()); scheduleRemoteSave(); };
+
+/* ───────── همگام‌سازی وضعیت با سرور (درخواست کاربر: پرتفوی قبلی دوباره وارد نشود) ─────────
+   سرور وضعیت را در data/ui_state.json نگه می‌دارد (GET/POST /api/ui_state) و
+   صفحه هنگام بالا آمدن، نسخهٔ تازه‌ترِ سرور را برمی‌دارد. نتیجه: پرتفوی/شروط/
+   پریست‌ها بین مرورگرها و بین file:// و http://localhost یکسان می‌مانند و با
+   پاک‌شدن کش مرورگر هم از بین نمی‌روند. */
+let apiBase, remoteTimer = null;
+/* apiBase: "" یا ""↦function یعنی «همان‌مبدأ» (fetch نسبی)؛ undefined یعنی
+   صفحه بدون سرور (فایل خالی) — همگام‌سازی غیرفعال */
+const apiBaseNow = () => typeof apiBase === "function" ? apiBase() : apiBase;
+const syncOn = () => { const b = apiBaseNow(); return b !== null && b !== undefined; };
+function pushRemote(){
+  if (!syncOn()) return;
+  try{
+    fetch(apiBaseNow() + "/api/ui_state", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({pf, rules, rulesMode, presets, ts: Date.now()})}
+    ).catch(() => {});
+  }catch(e){ /* سرور نیست — فقط localStorage */ }
+}
+function scheduleRemoteSave(){
+  if (!syncOn()) return;
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(pushRemote, 600);
+}
+function pullRemote(){
+  if (!syncOn()) return;
+  try{
+    fetch(apiBaseNow() + "/api/ui_state", {cache: "no-store"})
+      .then(r => r.ok ? r.json() : null).then(st => {
+        if (!st || typeof st !== "object" || !Number(st.ts)) return;
+        if (Number(st.ts) <= uiTs()) return;   // محلی تازه‌تر — سرور دست‌نخورده
+        if (Array.isArray(st.rules)){ rules = st.rules; rules.forEach(r => { if (!r.type) r.type = "col"; }); }
+        if (st.rulesMode) rulesMode = st.rulesMode;
+        if (Array.isArray(st.presets)) presets = st.presets;
+        if (st.pf && Array.isArray(st.pf.items))
+          pf = {items: st.pf.items, only: st.pf.only !== false};
+        persistAll();
+        if (viewEl && !viewEl.hidden) showTab(curTab);
+        notify();
+      }).catch(() => {});
+  }catch(e){ }
+}
 
 /* ───────── سنجش قواعد ───────── */
 const AR_OPS = {none: "بدون عمل", add: "جمع (+)", sub: "تفریق (−)",
@@ -484,7 +529,8 @@ function renderPf(){
     });
   });
 }
-const notifyPf = () => { save(LS_PF, pf); notify(); };
+const notifyPf = () => { save(LS_PF, pf); save("pf_ui_ts_v1", Date.now());
+                         scheduleRemoteSave(); notify(); };
 
 /* ───────── باز/بسته و تب‌ها ───────── */
 function showTab(t){
@@ -508,15 +554,39 @@ function close(){ if (viewEl) viewEl.hidden = true; }
 function toggle(tab){ ensureView(); if (viewEl.hidden) open(tab); else close(); }
 
 /* ───────── API عمومی ───────── */
+/* پریست‌های آغازین (فقط بار اول) — پریست‌های ثابتِ حذف‌شدهٔ نوار («پیش‌فرض ۱»،
+   «روند جلسه») به‌صورت پریست کاربر ساخته می‌شوند تا چیزی از دست نرود */
+const LS_SEED = "pf_presets_seeded_v1";
+function seedPresets(){
+  if (load(LS_SEED) || !adapter.seed || presets.length) return;
+  adapter.seed.forEach((s, i) =>
+    presets.push({id: Date.now() + i, title: s.title, cols: (s.cols || []).slice()}));
+  save(LS_PRESETS, presets); save(LS_SEED, true);
+}
+
 window.DashPanels = {
   init(a){
     adapter = a || {};
     if (a && a.onChange) listeners.push(a.onChange);   // هر تغییر قاعده/پریست/پرتفوی
+    apiBase = (a && a.apiBase) || "";
+    seedPresets();
+    // بعد از پایان کامل اسکریپت صفحه — apiBase ممکن است به متغیرهای
+    // دیرتعریف صفحه (IS_FILE/API_BASE) ارجاع بدهد
+    setTimeout(pullRemote, 0);
   },
   open, close, toggle,
   rulesActive, activeCount, ruleHits, rowHit, ruleText,
   evalRule,
   portfolio: () => ({items: pf.items.slice(), only: pf.only !== false}),
   portfolioCount: () => pf.items.filter(i => i.name).length,
+  /* پریست‌ها — برای دکمه‌های نوار ابزار در همهٔ صفحات (درخواست کاربر) */
+  presetsList: () => presets.map(p => ({id: p.id, title: p.title,
+                                        cols: (p.cols || []).slice()})),
+  applyPreset(id){
+    const p = presets.find(x => String(x.id) === String(id));
+    if (!p || !adapter.applyCols) return;
+    const cols = (p.cols || []).filter(en => faName(en));
+    if (cols.length) adapter.applyCols(cols);
+  },
 };
 })();

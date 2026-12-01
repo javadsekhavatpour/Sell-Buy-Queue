@@ -27,6 +27,7 @@
   button.btn:disabled{opacity:.55;cursor:wait}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;
          margin:6px 14px;padding:8px 12px}
+  .preset-btns{display:flex;gap:8px;flex-wrap:wrap;margin:0 14px 4px}
   .status{font-size:12px;color:var(--mut);margin:4px 16px}
   /* جدول در پنجرهٔ اسکرول‌دار — هر دو اسکرول افقی و عمودی همین اول صفحه دیده
      می‌شوند و نیاز به اسکرول‌کردن کل پنجره نیست (مثل داشبورد لایو) */
@@ -103,6 +104,7 @@
   <label title="تعداد روزهای بایگانی در portfoli_history — حداقل ۳۰ تا ۹۰ روز">بازهٔ بایگانی (روز):
     <input type="number" id="days" value="30" min="30" max="90" step="5" style="width:64px"></label>
 </div>
+<div class="preset-btns" id="pf-preset-btns"></div>
 <div id="localpanel">
   <button class="btn" id="btn-browse" title="انتخاب پوشهٔ اکسل‌ها — نماد از نام فایل مثل tradersarena_ریتون_2026-11-26.xlsx تشخیص داده می‌شود">📁 Browse پوشه</button>
   <input type="file" id="local-folder" webkitdirectory multiple style="display:none">
@@ -466,9 +468,21 @@ DashPanels.init({
     localStorage.setItem(LS_HCOLS, JSON.stringify(visible));
     buildHHead(); render();
   },
-  onChange: () => render(),
+  onChange: () => { renderPresetButtons(); render(); },
   symbols: () => DATA ? DATA.symbols.map(s => s.name) : [],
+  apiBase: "",   // همان‌مبدأ — پرتفوی/شروط/پریست‌ها با data/ui_state.json سرور همگام می‌مانند
 });
+/* دکمه‌های پریست کاربر (تب 🎛 داشبورد مشترک) — همان دکمه‌های دیده‌بان لایو؛
+   «اعمال» فقط فیلدهای موجود در این صفحه را می‌گذارد */
+function renderPresetButtons(){
+  const wrap = document.getElementById("pf-preset-btns");
+  if (!wrap) return;
+  const ps = DashPanels.presetsList();
+  wrap.innerHTML = ps.map(p =>
+    `<button class="btn" data-preset="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» — ${(p.cols || []).length} فیلد ذخیره‌شده (فیلدهای موجودِ این صفحه اعمال می‌شود)">🎛 ${p.title}</button>`).join("");
+  wrap.querySelectorAll("[data-preset]").forEach(b =>
+    b.addEventListener("click", () => DashPanels.applyPreset(b.dataset.preset)));
+}
 document.getElementById("btn-hrules").onclick = () => DashPanels.open("rules");
 document.getElementById("btn-hpresets").onclick = () => DashPanels.open("presets");
 document.getElementById("btn-hpf").onclick = () => DashPanels.open("pf");

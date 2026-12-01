@@ -29,15 +29,9 @@
   .btn:hover{background:var(--sel)}
   .btn.primary{background:var(--chip);color:#fff;border-color:#3c5ea8}
   .btn.on{background:var(--sel);border-color:var(--hdr2)}
-  /* ── جعبه‌های گروه ستون‌ها (دو ردیف) ── */
-  .group-rows{padding:0 14px 6px}
-  .group-row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
-  .group-box{flex:1;min-width:150px;border:1px solid var(--line);border-radius:6px;
-             background:#f6f8fc;padding:5px 12px;text-align:center;cursor:pointer;
-             font-weight:600;font-size:13px;user-select:none;white-space:nowrap;
-             overflow:hidden;text-overflow:ellipsis}
-  .group-box:hover{background:var(--sel)}
-  .group-box.on{background:var(--hdr);color:#fff;border-color:var(--hdr2)}
+  /* ردیف دکمه‌های پریست کاربر (از داشبورد «پیش‌فرض‌ها») — در همهٔ صفحات */
+  .preset-btns{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 6px}
+  .preset-btns .pbtn{font-size:13px}
   /* ── نوار وضعیت ── */
   .statusbar{padding:4px 14px 8px;display:flex;gap:10px;flex-wrap:wrap;
              align-items:center;font-size:12.5px;color:#41506b}
@@ -154,7 +148,6 @@
     .title-chip{font-size:14px;padding:5px 12px}
     .chooser{left:8px;right:8px;width:auto;top:96px}
     .table-wrap{margin:0 6px 8px;max-height:calc(100vh - 320px)}
-    .group-box{min-width:46%}
     .replaybar{margin:6px 8px 0}
     footer{padding:6px 10px 14px}
   }
@@ -172,10 +165,8 @@
   <button class="btn" id="btn-reload" title="دوباره خواندن portfoli_data.json">↻ بازخوانی</button>
   <button class="btn" id="btn-replay" title="بازپخش شبیه‌سازی جدول از ابتدای جلسه — اگر تاریخ وارد کرده باشید از ابتدای همان روز پخش می‌شود">🎬 بازپخش جدول</button>
   <button class="btn" id="btn-history" title="سابقهٔ نمادها — جمع‌آوری تاریخچهٔ روزانه از TSETMC و داشبورد ورود پول / نسبت‌های ۵ و ۳۰ روزه / واکنش قیمت">📜 سابقهٔ نمادها</button>
-  <button class="btn" id="btn-trend" title="نمای «روند جلسه»: قیمت لحظه‌ای/پایانی، حجم، آستانه‌های مجاز، ورود پول + همهٔ شاخص‌های گروه «روند جلسه» (میانگین‌های وزنی از ابتدای جلسه و روند‌ها). با زدن دوباره، ستون‌های قبلی برمی‌گردد؛ حذف ستون دلخواه از «ستون‌ها ▾»">📈 روند جلسه</button>
   <button class="btn" id="btn-rules" title="داشبورد مدیریت شروط ریبون زرد — گروه ۱ «مقدار ستون»: فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه؛ گروه ۲ «مقایسه ۲ ستونی»: (فیلد ± عمل ± عدد) قیاس (فیلد ± عمل ± عدد) با بیشتر/کمتر/مساوی؛ ترکیب همه/هرکدام — روی همهٔ صفحات جدول‌دار در دسترس است">⚡ شروط</button>
   <button class="btn" id="btn-presets" title="داشبورد «پیش‌فرض‌ها»: مجموعه‌ستون با عنوان دلخواه بسازید — تیک هر گروه همهٔ فیلدهای آن گروه را انتخاب می‌کند و بعد می‌توانید تک‌فیلدهای اضافی را دستی حذف کنید؛ تعریف‌ها در همهٔ صفحات (سابقهٔ نمادها و…) قابل اعمال‌اند">🎛 پیش‌فرض‌ها</button>
-  <button class="btn" id="btn-preset1" title="پیش‌فرض 1 (درخواست کاربر) — قدرت خرید سرانه (حقیقی)، میانگین قدرت خرید ۵ روز، سرانه خرید/فروش، ورود/خروج پول حقیقی، میانگین ۵ روزه ورود پول، نسبت ورود پول ٪، تعداد خریدار/فروشنده حقیقی، حجم کل، میانگین ۵ روزه حجم + نسخهٔ جلسهٔ قبل همهٔ فیلدهایی که دارند. با زدن دوباره، ستون‌های قبلی برمی‌گردد">پیش‌فرض 1</button>
   <button class="btn" id="btn-export" title="گزارش اکسل جدول لایو — ستون‌های نمایان + همهٔ ستون‌های بلااستفادهٔ بانک خام؛ سطر ۲: نام فیلد بانک">⬇ گزارش اکسل</button>
   <input id="rp-date" list="rp-dates" placeholder="۱۴۰۵/۰۸/۳۰" autocomplete="off"
          title="تاریخ شمسی برای بازپخش — خالی = آخرین جلسه (امروز)"
@@ -189,7 +180,9 @@
   <input type="file" id="file-in" accept=".json,application/json" hidden>
 </div>
 
-<div class="group-rows" id="group-rows"></div>
+  <!-- دکمه‌های پریست کاربر از داشبورد «پیش‌فرض‌ها» — دکمه‌های ثابتِ نام گروه‌ها و
+       «پیش‌فرض ۱» حذف شدند (درخواست کاربر ۱۴۰۵-۰۹-۰۸) -->
+  <div class="preset-btns" id="pf-preset-btns"></div>
 
 <div class="statusbar">
   <span class="counter-chip" id="counter">۰ نماد</span>
@@ -204,8 +197,8 @@
   <span class="src-chip" id="rp-mode" hidden>—</span>
   <button class="btn" id="rp-start" title="اولین فریم (ابتدای جلسه)">⏮</button>
   <button class="btn primary" id="rp-play">▶ پخش</button>
-  <button class="btn" id="rp-prev" title="ریبون یک واحد به عقب — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">◀ عقب</button>
-  <button class="btn" id="rp-next" title="ریبون یک واحد به جلو — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">جلو ▶</button>
+  <button class="btn" id="rp-prev" title="ریبون یک واحد به عقب (نمونه‌های قدیمی‌تر) — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">عقب ◀</button>
+  <button class="btn" id="rp-next" title="ریبون یک واحد به جلو (نمونه‌های جدیدتر) — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">▶ جلو</button>
   <label class="btn" title="واحد حرکت ریبون بازپخش — تعداد فریم در هر گام (هر فریم ≈ یک نمونهٔ ~۳۰ ثانیه‌ای)">واحد حرکت:
     <input id="rp-unit" type="number" min="1" step="1" value="1"
            style="width:46px;border:none;background:transparent;font:inherit;text-align:center;padding:0">
@@ -485,7 +478,7 @@ const HIST_CMP = {
   per_capita_buy_real:{kind: "rule3"},          // #۳: هم‌زمان با سرانهٔ فروش و دیروز
   per_capita_sell_real:{kind: "abs", inv: -1},
   buyer_power:        {kind: "abs", inv: 1, signed: true},
-  buyer_power_count:  {kind: "abs", inv: 1, signed: true},   // قدرت خرید تعداد — همان قواعد فلش
+  buyer_power_count:  {kind: "abs", inv: -1, flip: true, signed: true},   // قرارداد وارون کاربر: خریدار<فروشنده → مثبت؛ فلش برعکسِ علامت تا «غلبهٔ خریدار» همان ▲ بماند
   real_money_flow:    {kind: "abs", inv: 1, signed: true},
   real_money_flow_ratio:{kind: "pp", inv: 1, signed: true},
   total_volume:       {kind: "abs", inv: 1},
@@ -523,12 +516,14 @@ function histCmpBadge(en, r, hv){
   }
   let dir, size, txt;
   if (cfg.signed){
-    // #۴ — فلش هم‌جهت با علامتِ مقدار (ورود پول منفی = ▼ حتی اگر بهتر از دیروز)؛
-    // سایز ۲ = وارونگی علامت یا تعمیق در همان جهت (|امروز| > |دیروز|)؛ سایز ۱ =
-    // همان علامتِ دیروز با عمق کمتر یا برابر («عدم تغییر نسبت به روز قبل»)
-    dir = _sgn(cur);
+    // #۴ — فلش هم‌جهت با «سودِ خریدار»؛ برای buyer_power_count قرارداد علامت
+    // وارون است (خریدار<فروشنده → مثبت) پس flip:true جهتِ فلش را معکوس می‌کند
+    // تا مقدار مثبت (فروشنده غالب) ▼ و منفی (خریدار غالب) ▲ بماند.
+    // سایز ۲ = وارونگی وضعیت یا تعمیق در همان جهت (|امروز| > |دیروز|)؛ سایز ۱ =
+    // همان وضعیتِ دیروز با عمق کمتر یا برابر («عدم تغییر نسبت به روز قبل»)
+    dir = _sgn(cur) * (cfg.flip ? -1 : 1);
     if (!dir) return "";
-    const deep = dir === _sgn(prev) && Math.abs(cur) > Math.abs(prev);
+    const deep = _sgn(cur) === _sgn(prev) && Math.abs(cur) > Math.abs(prev);
     size = (_sgn(cur) !== _sgn(prev) || deep) ? 2 : 1;
     txt = cfg.kind === "pp" ? (d * 100).toFixed(1) + " واحد٪" : fmtCompact(d);
   } else {
@@ -889,6 +884,20 @@ const RULE_TEXT_FIELDS = new Set(["date_jalali", "fetch_hms", "symbol", "market_
   "trend_flow_session", "trend_flow_recent", "trend_power_session",
   "trend_power_recent", "trend_price_volatility", "trend_flow_volatility",
   "trend_divergence"]);
+/* ستون‌های پریست‌های آغازین — «پیش‌فرض ۱» و «روند جلسه» حالا به‌صورت پریستِ
+   کاربر (تب 🎛) به‌صورت خودکار ساخته می‌شوند (seed در DashPanels.init) و
+   دکمه‌شان در ردیف 🎛 بالای جدول می‌آید؛ دکمه‌های ثابت قبلی حذف شدند
+   (درخواست کاربر: فقط پریست‌های خودم دکمه داشته باشد) */
+const PRESET_1_COLS = ["buyer_power", "buy_power_avg5",
+  "per_capita_buy_real", "per_capita_sell_real", "real_money_flow",
+  "flow_avg5_rial", "money_flow_ratio_pct", "real_buy_count", "real_sell_count",
+  "total_volume", "vol_avg5",
+  "hist_buyer_power", "hist_per_capita_buy_real", "hist_per_capita_sell_real",
+  "hist_real_money_flow", "hist_real_buy_count", "hist_real_sell_count",
+  "hist_total_volume"];
+const TREND_PRESET_COLS = ["last_price", "close_price", "total_volume",
+  "max_allowed_price", "min_allowed_price", "real_money_flow",
+  ...(GROUPS.find(g => g.title === "روند جلسه").cols.map(c => c.en))];
 DashPanels.init({
   page: "پورتفولیو (لایو/بازپخش)",
   fields: GROUPS.flatMap(g => g.cols.map(c => ({en: c.en, fa: c.fa, group: g.title}))),
@@ -905,13 +914,18 @@ DashPanels.init({
     visible = ["symbol"];
     addCols(cols.filter(c => c !== "symbol"));
     save(LS.cols, visible);
-    syncChooserChecks(); syncGroupBoxes(); renderAll();
+    syncChooserChecks(); renderAll();
   },
-  onChange: () => { renderAll(); updateRulesChip(); },
+  onChange: () => { renderPresetButtons(); renderAll(); updateRulesChip(); },
   symbols: () => SYMBOLS.map(s => s.name),
+  apiBase: () => IS_FILE ? API_BASE() : "",   // همگام‌سازی تعریف‌ها با data/ui_state.json سرور (تنبل — بعد از تعریف API_BASE)
+  seed: [   // پریست‌های آغازین بار اول — همان «پیش‌فرض ۱» و «روند جلسه» قبلی
+    {title: "پیش‌فرض ۱", cols: PRESET_1_COLS},
+    {title: "روند جلسه", cols: TREND_PRESET_COLS},
+  ],
   demo: [   // شروط پیشنهادی — نمونه‌هایی از هر دو گروه (قابل ویرایش/حذف)
     {type: "col", en: "real_money_flow",   mode: "val", op: "gt", value: 0},
-    {type: "col", en: "buyer_power_count", mode: "val", op: "gt", value: 1},
+    {type: "col", en: "buyer_power_count", mode: "val", op: "lt", value: -1},   // قرارداد وارون: خریدار غالب ≤ −۱
     {type: "col", en: "buyer_power",       mode: "val", op: "gt", value: 1},
     {type: "col", en: "pct_last",          mode: "val", op: "gt", value: 3},
     {type: "col", en: "total_volume",      mode: "chg", op: "gt", value: 20},
@@ -938,30 +952,17 @@ document.getElementById("btn-pf").addEventListener("click", () => DashPanels.ope
 document.getElementById("rules-chip").addEventListener("click", () => DashPanels.open("rules"));
 if (new URLSearchParams(location.search).get("view") === "rules") DashPanels.open("rules");
 
-function renderGroups(){
-  const wrap = document.getElementById("group-rows");
-  // دکمهٔ «وضعیت بازار» طبق درخواست حذف شد — ستون‌های آن همچنان از پنل «ستون‌ها» قابل انتخاب‌اند
-  const groups = GROUPS.filter(g => g.title !== "وضعیت بازار")
-                       .map(g => ({title:g.title, n:g.cols.length}));
-  const half = Math.ceil(groups.length / 2);
-  const mk = list => `<div class="group-row">${list.map(g =>
-    `<div class="group-box" data-g="${g.title}" title="نمایش/حذف سریع گروه «${g.title}» (${g.n} ستون)">${g.title}</div>`).join("")}</div>`;
-  wrap.innerHTML = mk(groups.slice(0, half)) + mk(groups.slice(half));
-  wrap.querySelectorAll(".group-box").forEach(b => b.addEventListener("click", () => {
-    const t = b.dataset.g;
-    const ens = GROUPS.find(g => g.title === t).cols.map(c => c.en);
-    const allIn = ens.every(e => visible.includes(e));
-    if (allIn) visible = visible.filter(e => !ens.includes(e)); else addCols(ens);
-    if (!visible.length) visible = ["symbol"];
-    save(LS.cols, visible); syncGroupBoxes(); renderAll();
-  }));
-  syncGroupBoxes();
-}
-function syncGroupBoxes(){
-  document.querySelectorAll(".group-box").forEach(b => {
-    const ens = GROUPS.find(g => g.title === b.dataset.g).cols.map(c => c.en);
-    b.classList.toggle("on", ens.every(e => visible.includes(e)));
-  });
+/* دکمه‌های پریست کاربر (تب 🎛 داشبورد مدیریت) — جای دکمه‌های ثابتِ نام گروه‌ها
+   و «پیش‌فرض ۱» (حذف شدند — درخواست کاربر ۱۴۰۵-۰۹-۰۸)؛ تعریف‌ها از داشبورد
+   «پیش‌فرض‌ها» می‌آیند و همین دکمه‌ها در داشبورد سابقهٔ نمادها هم نمایش داده می‌شوند */
+function renderPresetButtons(){
+  const wrap = document.getElementById("pf-preset-btns");
+  if (!wrap) return;
+  const ps = DashPanels.presetsList();
+  wrap.innerHTML = ps.map(p =>
+    `<button class="btn pbtn" data-preset="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» — ${(p.cols || []).length} فیلد ذخیره‌شده (فیلدهای موجودِ این صفحه اعمال می‌شود)">🎛 ${p.title}</button>`).join("");
+  wrap.querySelectorAll("[data-preset]").forEach(b =>
+    b.addEventListener("click", () => DashPanels.applyPreset(b.dataset.preset)));
 }
 
 function renderStatus(){
@@ -1018,18 +1019,18 @@ function buildChooser(){
   wrap.querySelectorAll("input[data-col]").forEach(cb => cb.addEventListener("change", () => {
     const en = cb.dataset.col;
     if (cb.checked) addCols([en]); else visible = visible.filter(x => x !== en);
-    save(LS.cols, visible); syncChooserChecks(); syncGroupBoxes(); renderAll();
+    save(LS.cols, visible); syncChooserChecks(); renderAll();
   }));
   wrap.querySelectorAll("[data-gall]").forEach(b => b.addEventListener("click", () => {
     const ens = GROUPS.find(g => g.title === b.dataset.gall).cols.map(c => c.en);
     addCols(ens); save(LS.cols, visible);
-    syncChooserChecks(); syncGroupBoxes(); renderAll();
+    syncChooserChecks(); renderAll();
   }));
   wrap.querySelectorAll("[data-gnone]").forEach(b => b.addEventListener("click", () => {
     const ens = GROUPS.find(g => g.title === b.dataset.gnone).cols.map(c => c.en);
     visible = visible.filter(e => !ens.includes(e));
     if (!visible.length) visible = ["symbol"];
-    save(LS.cols, visible); syncChooserChecks(); syncGroupBoxes(); renderAll();
+    save(LS.cols, visible); syncChooserChecks(); renderAll();
   }));
   syncChooserChecks();
 }
@@ -1237,51 +1238,6 @@ document.getElementById("btn-replay").addEventListener("click", () =>
 document.getElementById("btn-history").addEventListener("click", () => {
   location.href = "/history";
 });
-// نمای «روند جلسه» — پریست ستون‌ها با بازگردانی اسنپ‌شات و انتخاب ذخیره‌شده
-const TREND_PRESET = ["symbol", "last_price", "close_price", "total_volume",
-  "max_allowed_price", "min_allowed_price", "real_money_flow",
-  ...(GROUPS.find(g => g.title === "روند جلسه").cols.map(c => c.en))];
-let trendOn = localStorage.getItem("pf_trend_on_v1") === "1";
-document.getElementById("btn-trend").addEventListener("click", () => {
-  trendOn = !trendOn;
-  localStorage.setItem("pf_trend_on_v1", trendOn ? "1" : "0");
-  if (trendOn){
-    save(LS.tsnap, visible.slice());   // ستون‌های فعلی برای بازگردانی
-    visible = TREND_PRESET.slice();
-  }else{
-    const snap = load(LS.tsnap);
-    visible = (snap && snap.length ? snap : visible);
-  }
-  save(LS.cols, visible);
-  document.getElementById("btn-trend").classList.toggle("on", trendOn);
-  syncChooserChecks(); syncGroupBoxes(); renderAll();
-});
-document.getElementById("btn-trend").classList.toggle("on", trendOn);
-// «پیش‌فرض 1» (درخواست کاربر) — پریست ستون‌های پرکاربرد + نسخهٔ جلسهٔ قبلشان؛
-// کلیدهای hist_* در همان ستون فیلد اصلی ادغام می‌شوند (سطر دوم زیر همان ستون)
-const PRESET_1 = ["symbol", "buyer_power", "buy_power_avg5",
-  "per_capita_buy_real", "per_capita_sell_real", "real_money_flow",
-  "flow_avg5_rial", "money_flow_ratio_pct", "real_buy_count", "real_sell_count",
-  "total_volume", "vol_avg5",
-  "hist_buyer_power", "hist_per_capita_buy_real", "hist_per_capita_sell_real",
-  "hist_real_money_flow", "hist_real_buy_count", "hist_real_sell_count",
-  "hist_total_volume"];
-let preset1On = localStorage.getItem("pf_preset1_on_v1") === "1";
-document.getElementById("btn-preset1").addEventListener("click", () => {
-  preset1On = !preset1On;
-  localStorage.setItem("pf_preset1_on_v1", preset1On ? "1" : "0");
-  if (preset1On){
-    save(LS.tsnap1, visible.slice());   // ستون‌های فعلی برای بازگردانی
-    visible = PRESET_1.slice();
-  }else{
-    const snap = load(LS.tsnap1);
-    visible = (snap && snap.length ? snap : visible);
-  }
-  save(LS.cols, visible);
-  document.getElementById("btn-preset1").classList.toggle("on", preset1On);
-  syncChooserChecks(); syncGroupBoxes(); renderAll();
-});
-document.getElementById("btn-preset1").classList.toggle("on", preset1On);
 // لیست تاریخ‌های موجود در بانک‌های خام — پیشنهاد فیلد تاریخ (بدون سرور، فیلد آزاد می‌ماند)
 apiGet("/api/dates").then(j => {
   document.getElementById("rp-dates").innerHTML =
@@ -1376,15 +1332,15 @@ document.getElementById("cols-close").addEventListener("click", () =>
   document.getElementById("chooser").classList.remove("open"));
 document.getElementById("cols-all").addEventListener("click", () => {
   visible = ALL_EN.slice(); save(LS.cols, visible);
-  syncChooserChecks(); syncGroupBoxes(); renderAll();
+  syncChooserChecks(); renderAll();
 });
 document.getElementById("cols-none").addEventListener("click", () => {
   visible = ["symbol"]; save(LS.cols, visible);
-  syncChooserChecks(); syncGroupBoxes(); renderAll();
+  syncChooserChecks(); renderAll();
 });
 document.getElementById("cols-def").addEventListener("click", () => {
   visible = DEFAULT_VISIBLE.slice(); save(LS.cols, visible);
-  syncChooserChecks(); syncGroupBoxes(); renderAll();
+  syncChooserChecks(); renderAll();
 });
 document.getElementById("col-search").addEventListener("input", e => {
   const q = norm(e.target.value);
@@ -1412,7 +1368,7 @@ document.addEventListener("click", e => {
 });
 
 /* ───────── شروع ───────── */
-renderGroups(); buildChooser(); renderAll();
+renderPresetButtons(); buildChooser(); renderAll();
 // اگر آدرس صفحه ?replay=نام فایل.json دارد، بلافاصله فایل شبیه‌سازی بازپخش می‌شود
 // (قبل از اولین poll — تا پاسخ لایو روی بازپخش سبقت نگیرد)
 const rpFile = new URLSearchParams(location.search).get("replay");

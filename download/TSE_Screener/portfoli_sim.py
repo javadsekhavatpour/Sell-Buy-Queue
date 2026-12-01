@@ -47,12 +47,30 @@ SIM_COLS = ["date_jalali", "fetch_hms", "symbol"] + [
 
 
 def collect_day(root: Path, date: str | None) -> tuple[str, dict, dict]:
-    """همهٔ نمونه‌های خام یک روز، به تفکیک نماد. خروجی: (تاریخ، {نماد: سطرها}، {نماد: پیکربندی})."""
+    """همهٔ نمونه‌های خام یک روز، به تفکیک نماد. خروجی: (تاریخ، {نماد: سطرها}، {نماد: پیکربندی}).
+
+    بدون تاریخ، ابتدا بیشینهٔ تاریخ روی «همهٔ» بانک‌ها محاسبه می‌شود (دور اول)
+    و بعد سطرها جمع می‌شوند (دور دوم) — قبلاً تاریخ، برآیند ترتیب فهرست نمادها
+    بود و بانکی که روزِ جدیدتری داشت همهٔ نمادهای قبلی را خالی می‌گذاشت.
+    """
     cfg = json.loads((root / "config" / "symbols.json").read_text(encoding="utf-8"))["symbols"]
     per_symbol: dict[str, list] = {}
     per_cfg: dict[str, dict] = {}
-    dates = set()
-    for s in cfg:
+    if date is None:   # دور اول — بیشینهٔ تاریخِ موجود در همهٔ بانک‌های خام
+        for s in cfg:
+            if s.get("ok", True) is False and not s.get("ins_code"):
+                continue
+            db = root / "data" / "raw" / f"raw_{s['name']}.sqlite"
+            if not db.exists():
+                continue
+            con = sqlite3.connect(str(db))
+            try:
+                row = con.execute("SELECT MAX(date_jalali) FROM raw_snapshots").fetchone()
+            finally:
+                con.close()
+            if row and row[0] and (date is None or str(row[0]) > str(date)):
+                date = str(row[0])
+    for s in cfg:      # دور دوم — جمع سطرهای همان روز از هر بانک
         if s.get("ok", True) is False and not s.get("ins_code"):
             continue
         name = s["name"]
@@ -62,9 +80,6 @@ def collect_day(root: Path, date: str | None) -> tuple[str, dict, dict]:
         con = sqlite3.connect(str(db))
         con.row_factory = sqlite3.Row
         try:
-            if date is None:
-                row = con.execute("SELECT MAX(date_jalali) FROM raw_snapshots").fetchone()
-                date = row[0]
             rows = con.execute(
                 "SELECT * FROM raw_snapshots WHERE date_jalali = ? ORDER BY id", (date,)
             ).fetchall()
@@ -73,7 +88,6 @@ def collect_day(root: Path, date: str | None) -> tuple[str, dict, dict]:
         if rows:
             per_symbol[name] = rows
             per_cfg[name] = s
-            dates.add(rows[0]["date_jalali"])
     return date, per_symbol, per_cfg
 
 

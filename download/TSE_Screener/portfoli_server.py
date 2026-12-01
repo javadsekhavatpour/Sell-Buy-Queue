@@ -103,14 +103,114 @@ def _norm_date(s: str | None) -> str | None:
     return s
 
 
+def _symbol_best_day(root: Path, symbol: str) -> str | None:
+    """آخرین روزِ «پرنمونه»ٔ خودِ نماد — برای بازپخش تک‌نمادِ بدون تاریخِ صریح.
+
+    روزی با ≥۱۰ نمونه ترجیح دارد؛ وگرنه آخرین روزِ دارای نمونه. بدون این،
+    بازپخش تک‌نماد به تاریخِ «بیشینهٔ کل بانک‌ها» می‌افتاد که برای نمادی که
+    جمع‌آوری‌اش روزی متوقف مانده (اهرم/دابور) یا همان روز فقط ۲-۳ نمونه دارد
+    (رانیز) → «اطلاعات ندارد» (گزارش مکرر کاربر — رفع نهایی).
+    """
+    db = root / "data" / "raw" / f"raw_{symbol}.sqlite"
+    if not db.exists():
+        return None
+    con = sqlite3.connect(str(db))
+    try:
+        rs = con.execute("SELECT date_jalali, COUNT(*) FROM raw_snapshots "
+                         "GROUP BY date_jalali ORDER BY date_jalali").fetchall()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    good = [d for d, n in rs if d and n >= 10]
+    any_day = [d for d, n in rs if d]
+    return (good or any_day or [None])[-1]
+
+
+# ستون‌های بانک خام — برای ساخت بانکِ نمادهای بدون بانک از جمع‌آوری tradersarena
+_RAW_COLS = ("fetch_time", "fetch_hms", "date_jalali", "symbol", "ins_code",
+             "api_date", "api_last_trade_time", "api_symbol_status",
+             "pl", "pc", "pf", "py", "pmax", "pmin", "tvol", "tval", "tno",
+             "pd1", "qd1", "zd1", "pd2", "qd2", "zd2", "pd3", "qd3", "zd3",
+             "pd4", "qd4", "zd4", "pd5", "qd5", "zd5",
+             "po1", "qo1", "zo1", "po2", "qo2", "zo2", "po3", "qo3", "zo3",
+             "po4", "qo4", "zo4", "po5", "qo5", "zo5",
+             "buy_i_volume", "sell_i_volume", "buy_n_volume", "sell_n_volume",
+             "buy_counti", "sell_counti", "buy_countn", "sell_countn",
+             "plc", "plp", "pcc", "pcp")
+
+# نمونه‌گیرهای زندهٔ tradersarena — {نماد: {running, samples, last, stop}}
+_ARENA_SAMPLERS: dict = {}
+
+
+def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
+    """حلقهٔ نمونه‌گیری لحظه‌ای tradersarena → درج در بانک خامِ نماد.
+
+    با هر نتیجهٔ تازه (تاریخ+ساعت متفاوت) یک سطر به raw_snapshots اضافه می‌شود؛
+    نتیجهٔ تکراری رد می‌شود. از فریم بعد، بازپخش و جدول لایو همان نماد از همین
+    بانک تغذیه می‌شوند (اهرم/دابور — نمادهای بدون جمع‌آور).
+    """
+    import time as _t
+    db = root / "data" / "raw" / f"raw_{name}.sqlite"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(db), check_same_thread=False)
+    con.execute("CREATE TABLE IF NOT EXISTS raw_snapshots (id INTEGER PRIMARY KEY "
+                "AUTOINCREMENT, " + ", ".join(
+                    f"{c} {'REAL' if c in ('plp', 'pcp') else 'TEXT' if c in (
+                        'fetch_time', 'fetch_hms', 'date_jalali', 'symbol', 'ins_code',
+                        'api_date', 'api_last_trade_time', 'api_symbol_status') else 'INTEGER'}"
+                    for c in _RAW_COLS) + ")")
+    con.commit()
+    st = _ARENA_SAMPLERS.setdefault(name, {"running": True, "samples": 0,
+                                           "last": None, "stop": False})
+    last_key = None
+    try:
+        while not st.get("stop"):
+            row = exp._arena_row(ins_code, name)
+            if row and row.get("date_jalali"):
+                key = (row["date_jalali"], row.get("fetch_hms") or "")
+                if key != last_key:
+                    qs = ",".join("?" * len(_RAW_COLS))
+                    con.execute(f"INSERT INTO raw_snapshots ({','.join(_RAW_COLS)}) "
+                                f"VALUES ({qs})", [row.get(c) for c in _RAW_COLS])
+                    con.commit()
+                    st["samples"] += 1
+                    st["last"] = f"{key[0]} — {key[1]}"
+                    last_key = key
+            _t.sleep(interval)
+    finally:
+        con.close()
+        st["running"] = False
+
+
+# کشِ پاسخ بازپخش — کلید (نماد، تاریخ، سقف فریم، پنجره روند، امضای بانک‌ها).
+# دکمهٔ بازپخشِ پشت‌سرهم دیگر محاسبهٔ مجدد نمی‌شود؛ با هر نوشتهٔ تازه در بانک‌ها
+# امضا عوض می‌شود و کش خودبه‌خود باطل است.
+_REPLAY_CACHE: dict = {}
+
+
+def _bank_signature(root: Path) -> tuple:
+    sig = []
+    for db in sorted((root / "data" / "raw").glob("raw_*.sqlite")):
+        try:
+            st = db.stat()
+            sig.append((db.name, st.st_mtime_ns, st.st_size))
+        except OSError:
+            pass
+    return tuple(sig)
+
+
 def _replay_frames(root: Path, symbol: str, date: str | None, max_frames: int,
                    trend_window: int) -> dict:
     """فریم‌های بازپخش از بانک خام — کل جدول یا فقط یک نماد.
 
     portfoli_sim تنبل import می‌شود؛ build_frames همان محاسبات لایو را روی
     نمونه‌های همان لحظه اجرا می‌کند و _meta برای نمایش داشبورد بازسازی می‌شود.
+    بازپخش تک‌نمادِ بدون تاریخ → بهترین روزِ خودِ همان نماد (_symbol_best_day).
     """
     import portfoli_sim as psim  # noqa: PLC0415  (تنبل — فقط برای بازپخش)
+    if symbol and not date:
+        date = _symbol_best_day(root, symbol)
     date, per_symbol, per_cfg = psim.collect_day(root, date)
     if symbol:
         if symbol not in per_symbol:
@@ -425,10 +525,18 @@ class Handler(BaseHTTPRequestHandler):
                 w = min(max(int(p.get("w", [exp.TREND_WINDOW_DEFAULT])[0]), 3), 100)
             except ValueError:
                 w = exp.TREND_WINDOW_DEFAULT
+            key = (symbol, date, n, w, _bank_signature(self.root))
+            hit = _REPLAY_CACHE.get(key)
+            if hit is not None:
+                self._send(200, hit, "application/json; charset=utf-8")
+                return
             try:
                 out = _replay_frames(self.root, symbol, date, n, w)
-                self._send(200, json.dumps(out, ensure_ascii=False).encode("utf-8"),
-                           "application/json; charset=utf-8")
+                body = json.dumps(out, ensure_ascii=False).encode("utf-8")
+                if len(_REPLAY_CACHE) > 8:   # کش کوچک — جا برای پاسخ‌های تازه
+                    _REPLAY_CACHE.clear()
+                _REPLAY_CACHE[key] = body
+                self._send(200, body, "application/json; charset=utf-8")
             except ValueError as e:  # تاریخ/نماد بی‌داده — پیام فارسی برای صفحه
                 self._send(404, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
                            "application/json; charset=utf-8")
@@ -439,6 +547,61 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"dates": available_dates(self.root)},
                                        ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
+        elif path == "/api/arena_collect":  # نمونه‌گیری زندهٔ tradersarena → بانک خام
+            p = urllib.parse.parse_qs(qs)
+            name = (p.get("symbol", [""])[0] or "").strip()
+            act = (p.get("action", ["start"])[0] or "start").lower()
+            try:
+                interval = min(max(int(p.get("interval", ["30"])[0]), 10), 300)
+            except ValueError:
+                interval = 30
+            cfg = {}
+            try:
+                cfg = json.loads((self.root / "config" / "symbols.json")
+                                 .read_text(encoding="utf-8"))["symbols"]
+            except Exception:
+                pass
+            info = next((s for s in cfg if s.get("name") == name), None)
+            if not name or not info or not info.get("ins_code"):
+                self._send(404, json.dumps({"error": "نماد یا ins_code در config/symbols.json نیست"},
+                                           ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+                return
+            st = _ARENA_SAMPLERS.get(name)
+            if act == "stop" and st:
+                st["stop"] = True
+                self._send(200, json.dumps({"ok": True, "stopped": name},
+                                           ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+                return
+            if act == "status":
+                self._send(200, json.dumps({"symbol": name, "sampler": st or None},
+                                           ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+                return
+            if st and st.get("running"):
+                self._send(200, json.dumps({"ok": True, "already": True, "sampler": st},
+                                           ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+                return
+            th = threading.Thread(target=_arena_sampler,
+                                  args=(self.root, name, str(info["ins_code"]), interval),
+                                  daemon=True, name=f"arena-{name}")
+            th.start()
+            self._send(200, json.dumps({
+                "ok": True, "started": name, "interval": interval,
+                "note": "هر ~۳۰ ثانیه یک نمونهٔ کامل به raw_نماد.sqlite اضافه می‌شود؛ "
+                        "بازپخش و جدول لایو همین نماد از فریم بعد از همین بانک می‌خوانند.",
+                "sampler": _ARENA_SAMPLERS.get(name)},
+                ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        elif path == "/api/ui_state":  # پرتفوی/شروط/پریست‌های مشترک مرورگرها
+            f = self.root / "data" / "ui_state.json"
+            try:
+                body = f.read_bytes() if f.exists() else b"{}"
+                self._send(200, body, "application/json; charset=utf-8")
+            except OSError as e:
+                self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
         elif path in ("/", "/portfoli.html", "/index.html"):
             for f in (HERE / "portfoli.html", self.root / "portfoli.html"):
                 if f.exists():
@@ -623,6 +786,25 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send(500, json.dumps({"ok": False, "error": str(e)},
                                            ensure_ascii=False).encode("utf-8"),
+                           "application/json; charset=utf-8")
+        elif path == "/api/ui_state":  # ذخیرهٔ پرتفوی/شروط/پریست‌ها — مشترک بین مرورگرها
+            # با این مسیر، تعریف پرتفوی (نماد + درصد وزنی) و شروط و پریست‌های
+            # ستون در data/ui_state.json کنار پروژه می‌نشیند؛ صفحهٔ لایو و سابقه
+            # هنگام بالا آمدن نسخهٔ تازه‌تر سرور را برمی‌دارند — بنابراین تعریف‌ها
+            # بین مرورگرها و حتی بین file:// و http://localhost یکسان می‌مانند
+            # و با پاک‌شدن کش مرورگر هم از بین نمی‌روند (درخواست کاربر).
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > 2_000_000:
+                    raise ValueError("حجم وضعیت نامعتبر است")
+                body = self.rfile.read(n)
+                json.loads(body.decode("utf-8"))  # اعتبارسنجی JSON
+                f = self.root / "data" / "ui_state.json"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(body)
+                self._send(200, b'{"ok":true}', "application/json; charset=utf-8")
+            except Exception as e:
+                self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
                            "application/json; charset=utf-8")
         else:
             self._send(404, b"not found", "text/plain; charset=utf-8")

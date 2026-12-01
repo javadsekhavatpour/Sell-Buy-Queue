@@ -212,7 +212,7 @@ FIELD_SOURCES = {
     "per_capita_diff": ("—", "محاسبه: سرانه خرید حقیقی − سرانه فروش حقیقی (ریال)"),
     "real_value_diff": ("—", "محاسبه: ارزش خرید حقیقی − ارزش فروش حقیقی (هم‌مقدار ورود پول ریالی)"),
     "legal_value_diff": ("—", "محاسبه: ارزش خرید حقوقی − ارزش فروش حقوقی (ریال)"),
-    "buyer_power_count": ("—", "محاسبه: تعداد خریدار حقیقی ÷ تعداد فروشنده حقیقی — علامت‌دار: ≥۱ خریدار غالب، ≤−۱ فروشنده غالب (درخواست کاربر ۱۴۰۵-۰۹-۰۸)"),
+    "buyer_power_count": ("—", "محاسبه: نسبت تعداد غالب حقیقی — قرارداد علامت کاربر ۱۴۰۵-۰۹-۰۸: تعداد خریدار کمتر از فروشنده → مثبت (مثلاً ‎+۱٫۶۱)، بیشتر → منفی (مثلاً ‎−۲٫۳۸)؛ بزرگی عدد = نسبت سمت غالب — فقط همین ستون وارون است؛ قدرت خرید سرانه همان قرارداد ≥۱ خریدار غالب دارد"),
     "buyer_power": ("—", "محاسبه: (خرید حقیقی÷تعداد خریدار حقیقی) ÷ (فروش حقیقی÷تعداد فروشنده حقیقی) = سرانه خرید ÷ سرانه فروش — علامت‌دار"),
     "per_capita_buy_real": ("—", "محاسبه: buy_i_volume ÷ buy_counti (سرانه خرید)"),
     "per_capita_sell_real": ("—", "محاسبه: sell_i_volume ÷ sell_counti (سرانه فروش)"),
@@ -406,8 +406,9 @@ def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
         bp = _signed_power((biv / max(bic or 0, 1)) / (siv / max(bsc, 1)))
         if bp is not None:
             out["buyer_power"] = round(bp, 2)
-    if bic and bsc:  # قدرت خرید تعداد جلسهٔ قبل — نسبت تعداد خریدار/فروشنده علامت‌دار
-        bcp = _signed_power(bic / bsc)
+    if bic and bsc:  # قدرت خرید تعداد جلسهٔ قبل — وارونِ قرارداد سرانه (خواست کاربر):
+        # تعداد خریدار کمتر از فروشنده → مثبت؛ بیشتر → منفی (هم‌قرارداد با ستون امروز)
+        bcp = _signed_power(bsc / bic)
         if bcp is not None:
             out["buyer_power_count"] = round(bcp, 2)
         # اختلاف کدها و نسبت سادهٔ تعداد خریدار/فروشندهٔ جلسهٔ قبل — قابل مقایسه با
@@ -455,7 +456,33 @@ def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
     return {k: v for k, v in out.items() if v is not None}
 
 
+# کشِ نتیجهٔ _daily_stats — کلید (مسیر بانک، تاریخ، نماد)؛ با تغییر mtime/حجم
+# هر یک از دو بانک (سابقه/لایو) باطل می‌شود. بازپخش ۶۰۰ فریم × ۱۶ نماد هر
+# (نماد، تاریخ) را ~۶۰۰ بار می‌خواند و همین خواندن مکرر بانک سابقه باعث
+# ~۱ دقیقه تأخیر دکمهٔ بازپخش می‌شد (گزارش کاربر)؛ با کش → فقط ۱۶ خواندن.
+_DAILY_STATS_CACHE: dict = {}
+
+
 def _daily_stats(db_path: Path, today: str | None, symbol: str | None = None) -> dict:
+    """کش دور _daily_stats_impl — نتایج میانگین‌های چندروزه per (نماد، تاریخ) ثابت‌اند."""
+    if symbol is None:
+        symbol = db_path.stem.removeprefix("raw_")
+    hdb = db_path.parent / "history.sqlite"
+    try:
+        sig = tuple((p.stat().st_mtime_ns, p.stat().st_size)
+                    for p in (db_path, hdb) if p.exists())
+    except OSError:
+        sig = None
+    key = (str(db_path), str(today), str(symbol))
+    hit = _DAILY_STATS_CACHE.get(key)
+    if hit and hit[0] == sig:
+        return hit[1]
+    out = _daily_stats_impl(db_path, today, symbol)
+    _DAILY_STATS_CACHE[key] = (sig, out)
+    return out
+
+
+def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = None) -> dict:
     """میانگین‌های وزنی ۵/۱۰/۲۰/۳۰ روزه — جمع تجمیعی اجزا روی پنجرهٔ روزهای قبل
     (نه میانگین سادهٔ مقادیر روزانه):
 
@@ -1022,9 +1049,11 @@ def _compute_row(row: dict, name: str, s: dict, root: Path, raw_db: Path, r) -> 
     # (مثلاً ‎−۱٫۱۹) — سرانه خرید ÷ سرانه فروش
     bp = _signed_power(pc_buy / pc_sell if pc_sell else None)
     row["buyer_power"] = round(bp, 2) if bp is not None else None
-    # قدرت خرید تعداد (حقیقی) — همان قرارداد علامت روی نسبت تعداد خریدار/فروشنده
-    # (درخواست کاربر ۱۴۰۵-۰۹-۰۸: تفکیک قدرت تعدادی از سرانه‌ای)
-    bcp = _signed_power(rbc / rsc if rsc else None)
+    # قدرت خرید تعداد (حقیقی) — قرارداد علامتِ کاربر (۱۴۰۵-۰۹-۰۸): تعداد خریدار
+    # «کمتر» از فروشنده → مثبت، «بیشتر» → منفی (وارونِ قراردادِ سرانه — فقط همین
+    # ستون)؛ بزرگیِ عدد همان نسبتِ سمتِ غالب است:
+    #   خریدار ۲۸ / فروشنده ۴۵ → ‎+۱٫۶۱ (فروشنده غالب)؛ خریدار ۷۲۳ / فروشنده ۳۰۴ → ‎−۲٫۳۸
+    bcp = _signed_power(rsc / rbc if rbc else None)
     row["buyer_power_count"] = round(bcp, 2) if bcp is not None else None
     flow = (rbv - rsv) * px if px else 0
     row["real_money_flow"] = int(flow) if (rbv or rsv) else None
@@ -1130,6 +1159,51 @@ _LIVE_CACHE: dict[str, tuple[float, dict | None]] = {}
 _LIVE_TTL = 60.0     # ثانیه — هر نماد حداکثر هر دقیقه از لایو گرفته می‌شود
 
 
+def _arena_row(ins_code: str, name: str = "") -> dict | None:
+    """نمونهٔ لحظه‌ای از tradersarena.ir (پروکسی TSETMC) — جایگزین شبکه‌ای fetch_raw.
+
+    /data/{ins_code}/info تقریباً همهٔ ستون‌های بانک خام را می‌دهد: قیمت‌ها
+    (آخرین/پایانی/اولین/دیروز/بیشترین/کمترین)، حجم/ارزش/تعداد معاملات کل،
+    خرید/فروش حقیقی (تعداد + حجم)، حقوقی و ۵ ردیف خرید/فروش (قیمت/حجم/تعداد).
+    نبود: ٪تغییرها (plp/pcp — در _compute_row از قیمت‌ها حساب می‌شوند) و
+    وضعیت API. خطای شبکه/توقف سایت → None (مثل fetch_raw).
+    """
+    import urllib.request
+    url = f"https://tradersarena.ir/data/{ins_code}/info"
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0", "X-Requested-With": "XMLHttpRequest"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(d, dict) or not d.get("cl"):
+        return None
+    t = str(d.get("timei") or "")
+    hms = f"{t[:2]}:{t[2:4]}:{t[4:6]}" if len(t) >= 6 else ""
+    row = {
+        "symbol": name, "ins_code": str(ins_code),
+        "date_jalali": d.get("datei") or None, "fetch_hms": hms,
+        "api_symbol_status": d.get("state") or None,
+        "pl": d.get("c"), "pc": d.get("cl"), "pf": d.get("op"),
+        "py": d.get("y"), "pmax": d.get("hi"), "pmin": d.get("lo"),
+        "tvol": d.get("vol"), "tval": d.get("val"), "tno": d.get("tc"),
+        "buy_i_volume": d.get("rbv"), "sell_i_volume": d.get("rsv"),
+        "buy_counti": d.get("rbc"), "sell_counti": d.get("rsc"),
+        "buy_n_volume": d.get("lbv"), "sell_n_volume": d.get("lsv"),
+        "buy_countn": d.get("lbc"), "sell_countn": d.get("lsc"),
+        "plc": None, "plp": None, "pcc": None, "pcp": None,
+    }
+    for i in range(1, 6):   # پنج ردیف خرید/فروش — قیمت/حجم/تعداد سفارش
+        row[f"pd{i}"] = d.get(f"bp{i}")
+        row[f"qd{i}"] = d.get(f"bv{i}")
+        row[f"zd{i}"] = d.get(f"bc{i}")
+        row[f"po{i}"] = d.get(f"ap{i}")
+        row[f"qo{i}"] = d.get(f"av{i}")
+        row[f"zo{i}"] = d.get(f"ac{i}")
+    return row
+
+
 def _live_snapshot(name: str, ins_code: str) -> dict | None:
     """یک نمونهٔ لحظه‌ای برای نمادِ بدون بانک خام (دابور/اهرم — خواست کاربر).
 
@@ -1147,7 +1221,9 @@ def _live_snapshot(name: str, ins_code: str) -> dict | None:
             from raw_collector import fetch_raw  # noqa: PLC0415
             snap = fetch_raw(MarketDataCollector({}), ins_code)
         except Exception:
-            snap = None   # شبکه/API در دسترس نیست — وضعیت «بدون بانک خام» می‌ماند
+            snap = None   # شبکه/API در دسترس نیست — جایگزین tradersarena
+        if snap is None:   # جایگزین: پروکسی tradersarena.ir (درخواست کاربر ۱۴۰۵-۰۹-۰۸)
+            snap = _arena_row(ins_code, name)
     _LIVE_CACHE[name] = (now, snap)
     return snap
 
