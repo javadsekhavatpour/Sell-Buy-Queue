@@ -276,7 +276,12 @@ function ensureView(){
       <button class="dp-btn primary" id="dp-pf-collect" title="برای همهٔ نمادهای پرتفوی، نمونه‌گیری لحظه‌ای از tradersarena.ir را روشن می‌کند — هر ~۳۰ ثانیه یک نمونهٔ کامل (قیمت‌ها، ۵ ردیف خرید/فروش، خریدار/فروشندهٔ حقیقی و حقوقی) در بانک خام همان نماد ثبت می‌شود؛ از همان لحظه بازپخش و جدولِ نمادهایی که جمع‌آور نداشتند (مثل فکور) هم کار می‌کند">💾 جمع‌آوری لحظه‌ای پرتفوی</button>
       <button class="dp-btn" id="dp-pf-collect-stop" title="توقف همهٔ نمونه‌گیرهای روشن">⏹ توقف جمع‌آوری</button>
     </div>
-    <div class="dp-note" id="dp-pf-collect-status">با زدن «💾 جمع‌آوری لحظه‌ای پرتفوی»، برای هر نماد کد نماد (ins_code) از کش/پیکربندی/جستجوی TSETMC پیدا می‌شود؛ اگر پیدا نشد، آن را در فیلد «کد نماد» همان ردیف وارد کنید و دوباره بزنید. (سابقهٔ روزهای گذشتهٔ tradersarena فقط با لاگین پولی است — اسکریپت arena_history_xlsx.py کنار پروژه)</div>
+    <div class="dp-row">
+      <input type="password" id="dp-pf-cookie" placeholder="کوکی لاگین tradersarena (برای سابقهٔ دقیقه‌ای)" title="چطور؟ F12 ← تب Network ← یک درخواست به tradersarena.ir ← Request Headers ← مقدار کامل Cookie را کپی کنید. سشن عمومی است و نیازی به بازکردن صفحهٔ نماد خاص نیست؛ روی سرور در data/arena_cookie.txt ذخیره می‌شود" style="min-width:200px">
+      <label class="dp-chip"><input type="number" id="dp-pf-hdays" value="3" min="1" max="20" style="width:52px"> روز گذشته</label>
+      <button class="dp-btn" id="dp-pf-hist" title="برای هر نماد پرتفوی، تاریخچهٔ دقیقه‌ای روزهای گذشته را از tradersarena.ir می‌گیرد و سطرها را در بانک خام همان نماد می‌ریزد — بعد از آن بازپخش/سابقهٔ همان روزها کامل می‌شود">↩ پرکردن سابقهٔ دقیقه‌ای</button>
+    </div>
+    <div class="dp-note" id="dp-pf-collect-status">با زدن «💾 جمع‌آوری لحظه‌ای پرتفوی»، برای هر نماد کد نماد (ins_code) از کش/پیکربندی/جستجوی TSETMC پیدا می‌شود؛ اگر پیدا نشد، آن را در فیلد «کد نماد» همان ردیف وارد کنید و دوباره بزنید. تا وقتی بازار بسته است اسنپ‌شات ثابت می‌ماند و فقط یک سطر ثبت می‌شود — در جلسهٔ معاملاتی زنده هر ~۳۰ ثانیه سطر جدید اضافه می‌شود. برای روزهای گذشته از «↩ پرکردن سابقهٔ دقیقه‌ای» با کوکی لاگین استفاده کنید.</div>
   </div>`;
   document.body.appendChild(viewEl);
   // تب‌ها
@@ -365,6 +370,46 @@ function ensureView(){
       }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست`); }
     }
     st.innerHTML = out.join("<br>");
+  });
+  /* سابقهٔ دقیقه‌ای روزهای گذشته با کوکی لاگین — درخواست کاربر: «من سشن باز به
+     سایت tradersarena دارم … با Inscode و تاریخ روز در همان آدرس» */
+  viewEl.querySelector("#dp-pf-hist").addEventListener("click", async () => {
+    const st = pfStatus();
+    const base = apiBaseNow();
+    if (base === null || base === undefined){
+      st.textContent = "این صفحه بدون سرور باز شده — دریافت سابقه از مرورگر ممکن نیست؛ سرور را با portfoli_server.py بالا بیاورید";
+      return;
+    }
+    const ck = viewEl.querySelector("#dp-pf-cookie").value.trim();
+    const days = Math.min(Math.max(parseInt(viewEl.querySelector("#dp-pf-hdays").value, 10) || 3, 1), 20);
+    const items = pf.items.map(i => ({name: (i.name || "").trim(), ins: (i.ins || "").trim()}))
+                          .filter(i => i.name);
+    if (!items.length){ st.textContent = "اول نمادهای پرتفوی را وارد کنید"; return; }
+    st.innerHTML = "در حال دریافت دقیقه‌های گذشته…";
+    const lines = [];
+    let keysShown = false;
+    for (const it of items){
+      try{
+        const q = "symbol=" + encodeURIComponent(it.name) +
+                  (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "") +
+                  "&days=" + days +
+                  (ck ? "&cookie=" + encodeURIComponent(ck) : "");
+        const r = await fetch(base + "/api/arena_history?" + q, {cache: "no-store"});
+        const j = await r.json();
+        if (j.error){ lines.push(`✗ ${it.name}: ${j.error}`); continue; }
+        lines.push(`✓ ${it.name}: ` + (j.days || [])
+          .map(d => `${d.date}: +${d.inserted} (${d.status}${d.note ? " — " + d.note : ""})`)
+          .join("؛ "));
+        // ساختار واقعی پاسخ — برای بازکردن نگاشت کامل ستون‌ها (یک‌بار نشان داده می‌شود)
+        if (!keysShown && j.keys_sample && j.keys_sample.length){
+          keysShown = true;
+          lines.push(`<span style="direction:ltr;display:inline-block;text-align:left;font-size:11px;max-width:100%;overflow-wrap:anywhere">ستون‌های پاسخ tradersarena: ${j.keys_sample.join(", ")}</span>`);
+        }
+      }catch(e){ lines.push(`✗ ${it.name}: سرور در دسترس نیست`); }
+    }
+    lines.push(ck ? "کوکی روی سرور ذخیره شد (data/arena_cookie.txt) — از دفعهٔ بعد لازم نیست دوباره بدهید"
+                  : "از کوکی کش‌شدهٔ سرور استفاده شد؛ اگر خطا گرفتید، کوکی تازه را در فیلد بالا بگذارید");
+    st.innerHTML = lines.join("<br>");
   });
   return viewEl;
 }

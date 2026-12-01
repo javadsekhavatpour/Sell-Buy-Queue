@@ -229,6 +229,7 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
         last_key = (r0[0], r0[1] or "") if r0 else None
     except sqlite3.Error:
         last_key = None
+    tick = 0
     try:
         while not st.get("stop"):
             row = exp._arena_row(ins_code, name)
@@ -242,10 +243,232 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
                     st["samples"] += 1
                     st["last"] = f"{key[0]} — {key[1]}"
                     last_key = key
+            tick += 1
+            if tick % 5 == 0:   # هر ~۲.۵ دقیقه — دقیقه‌های امروز از histo-momentums
+                try:
+                    ck = _arena_cookie(root)
+                    if ck:
+                        _arena_backfill(root, name, ins_code, ck, 1, [])
+                except Exception:
+                    pass   # جمع‌آوری سابقه نباید نمونه‌گیر لحظه‌ای را بیندازد
             _t.sleep(interval)
     finally:
         con.close()
         st["running"] = False
+
+
+def _arena_cookie(root: Path, explicit: str = "") -> str:
+    """کوکی لاگین tradersarena — پارامتر صریح > فایل data/arena_cookie.txt.
+
+    کوکی صریح در فایل کش می‌شود تا نمونه‌گیر و دفعات بعد بدون ارسال مجدد
+    از همان استفاده کنند. سشن کاربر به صفحهٔ خاصی وابسته نیست؛ فقط باید
+    لاگین‌شده باشد.
+    """
+    cf = root / "data" / "arena_cookie.txt"
+    if explicit:
+        try:
+            cf.write_text(explicit.strip(), encoding="utf-8")
+        except OSError:
+            pass
+        return explicit.strip()
+    try:
+        return cf.read_text(encoding="utf-8").strip() if cf.exists() else ""
+    except OSError:
+        return ""
+
+
+# کلیدهای احتمالی فیلدها در پاسخ histo-momentums — ابتدا نام دقیق ستون بانک خام
+# امتحان می‌شود، بعد نام‌های مرسوم دیگر. ساختار واقعی پاسخ با کوکی کاربر
+# «ستون‌های پاسخ» در گزارش پنل نشان داده می‌شود تا نگاشت کامل شود.
+_MINUTE_ALIASES: dict = {
+    "fetch_hms": ("fetch_hms", "timei", "time", "hms", "tm", "t", "hhmmss", "hhmm"),
+    "pl": ("pl", "last", "price", "c", "lp"),
+    "pc": ("pc", "cl", "closing", "close", "cp"),
+    "py": ("py", "y", "prev", "yesterday"),
+    "op": ("op", "o", "open", "first"),
+    "hi": ("hi", "h", "high", "max", "pmax"),
+    "lo": ("lo", "l", "low", "min", "pmin"),
+    "tvol": ("tvol", "vol", "v", "volume"),
+    "tval": ("tval", "val", "value"),
+    "tno": ("tno", "tc", "cnt", "count"),
+    "datei": ("datei", "date", "d"),
+}
+for _bk in ("pd1", "qd1", "zd1", "pd2", "qd2", "zd2", "pd3", "qd3", "zd3",
+            "pd4", "qd4", "zd4", "pd5", "qd5", "zd5",
+            "po1", "qo1", "zo1", "po2", "qo2", "zo2", "po3", "qo3", "zo3",
+            "po4", "qo4", "zo4", "po5", "qo5", "zo5",
+            "bp1", "bv1", "bc1", "bp2", "bv2", "bc2", "bp3", "bv3", "bc3",
+            "bp4", "bv4", "bc4", "bp5", "bv5", "bc5",
+            "ap1", "av1", "ac1", "ap2", "av2", "ac2", "ap3", "av3", "ac3",
+            "ap4", "av4", "ac4", "ap5", "av5", "ac5",
+            "rbv", "rsv", "lbv", "lsv", "rbc", "rsc", "lbc", "lsc",
+            "buy_i_volume", "sell_i_volume", "buy_n_volume", "sell_n_volume",
+            "buy_counti", "sell_counti", "buy_countn", "sell_countn"):
+    _MINUTE_ALIASES[_bk] = (_bk,)
+
+
+def _to_jalali_str(y: int, m: int, d: int) -> str:
+    """میلادی → شمسی «1405/09/10» — از early_warning اگر بود، وگرنه محلی."""
+    try:
+        from datetime import date as _dt
+        from early_warning.price_range import to_jalali  # noqa: PLC0415
+        return to_jalali(_dt(y, m, d))
+    except Exception:
+        pass
+    # نسخهٔ محلی — همان الگوریتم early_warning.price_range.to_jalali
+    gy_d, gm_d, gd_d = y - 1600, m - 1, d - 1
+    g_day_no = (365 * gy_d + (gy_d + 3) // 4 - (gy_d + 99) // 100
+                + (gy_d + 399) // 400)
+    g_day_no += [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][gm_d]
+    if m > 2 and ((y % 4 == 0 and y % 100 != 0) or y % 400 == 0):
+        g_day_no += 1
+    g_day_no += gd_d
+    j_day_no = g_day_no - 79
+    j_np = j_day_no // 12053
+    j_day_no %= 12053
+    jy = 979 + 33 * j_np + 4 * (j_day_no // 1461)
+    j_day_no %= 1461
+    if j_day_no >= 366:
+        jy += (j_day_no - 1) // 365
+        j_day_no = (j_day_no - 1) % 365
+    elif j_day_no == 365:
+        # آخرین روز سال کبیسهٔ شمسی (۱۴۰۳/۱۲/۳۰ و امثالش) — حلقهٔ ماه‌ها از آن رد نمی‌شود
+        return f"{jy:04d}/12/30"
+    j_months = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29]
+    jm = 0
+    while j_day_no >= j_months[jm]:
+        j_day_no -= j_months[jm]
+        jm += 1
+    return f"{jy:04d}/{jm + 1:02d}/{j_day_no + 1:02d}"
+
+
+def _minute_items_to_rows(items: list, date_greg: str, name: str,
+                          ins_code: str) -> list[dict]:
+    """آیتم‌های پاسخ histo-momentums → سطرهای خامِ سازگار با بانک (بهترین تلاش).
+
+    هر فیلد از نام دقیق ستون بانک یا نام‌های مرسوم پر می‌شود؛ نام‌ناشناخته‌ها
+    نادیده می‌مانند (بدون شکست). plc/plp و pcc/pcp از py محاسبه می‌شوند.
+    """
+    yy, mm, dd = (date_greg[:4], date_greg[4:6], date_greg[6:8])
+    jdate = _to_jalali_str(int(yy), int(mm), int(dd))
+    rows: list[dict] = []
+    for it in items:
+        if not isinstance(it, dict):
+            if isinstance(it, (list, tuple)) and it:
+                it = {f"f{i}": v for i, v in enumerate(it)}   # لیست خام — حداقلِ نگاشت
+            else:
+                continue
+        r: dict = {"date_jalali": jdate, "symbol": name, "ins_code": str(ins_code),
+                   "api_date": it.get("datei") or date_greg, "fetch_time": ""}
+        for col, aliases in _MINUTE_ALIASES.items():
+            for a in aliases:
+                if a in it and it[a] not in (None, ""):
+                    r[col] = it[a]
+                    break
+        # ساعت ثبت — از هر کلید ساعتِ پیدا‌شده
+        hms = r.get("fetch_hms") or ""
+        hs = str(hms)
+        if len(hs) == 4 and hs.isdigit():
+            hs = f"{hs[:2]}:{hs[2:4]}:00"
+        elif len(hs) == 6 and hs.isdigit():
+            hs = f"{hs[:2]}:{hs[2:4]}:{hs[4:6]}"
+        if hs and ":" not in hs:
+            hs = ""
+        r["fetch_hms"] = hs
+        # نسبت‌های درصدی از قیمت دیروز
+        try:
+            py = float(r.get("py") or 0)
+            if py:
+                if r.get("pl") is not None and r.get("plc") is None:
+                    pl = float(r["pl"])
+                    r["plc"], r["plp"] = pl - py, round((pl - py) / py * 100, 2)
+                if r.get("pc") is not None and r.get("pcc") is None:
+                    pc = float(r["pc"])
+                    r["pcc"], r["pcp"] = pc - py, round((pc - py) / py * 100, 2)
+        except (TypeError, ValueError):
+            pass
+        rows.append(r)
+    return [r for r in rows if r.get("fetch_hms")]
+
+
+def _arena_backfill(root: Path, name: str, ins_code: str, cookie: str,
+                    days: int, log: list[str]) -> dict:
+    """دقیقه‌های گذشتهٔ tradersarena (histo-momentums) → بانک خامِ نماد.
+
+    برای هر روز: GET با کوکی → ذخیرهٔ payload خام در جدول arena_momentum_raw
+    → نگاشت آیتم‌ها به سطرهای خام و درج سطرهای تکرینشده در raw_snapshots.
+    بازگشت: خلاصهٔ هر روز + «ستون‌های پاسخ» برای باز کردن نگاشت کامل.
+    """
+    import time as _t
+    import urllib.request as _ur
+    from datetime import date as _dt, timedelta as _td
+    db = root / "data" / "raw" / f"raw_{name}.sqlite"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(db), check_same_thread=False)
+    con.execute("CREATE TABLE IF NOT EXISTS raw_snapshots (id INTEGER PRIMARY KEY "
+                "AUTOINCREMENT, " + ", ".join(
+                    f"{c} {'REAL' if c in ('plp', 'pcp') else 'TEXT' if c in (
+                        'fetch_time', 'fetch_hms', 'date_jalali', 'symbol', 'ins_code',
+                        'api_date', 'api_last_trade_time', 'api_symbol_status') else 'INTEGER'}"
+                    for c in _RAW_COLS) + ")")
+    con.execute("CREATE TABLE IF NOT EXISTS arena_momentum_raw "
+                "(ins_code TEXT, date_greg TEXT, payload TEXT, fetched_at TEXT, "
+                "UNIQUE(ins_code, date_greg))")
+    con.commit()
+    days_res: list[dict] = []
+    keys_sample: list[str] = []
+    today = _dt.today()
+    for k in range(days):   # امروز به عقب — روزهای تعطیل پاسخ خالی می‌دهند
+        d = today - _td(days=k)
+        greg = d.strftime("%Y%m%d")
+        url = f"https://tradersarena.ir/{ins_code}/histo-momentums/{greg}"
+        entry: dict = {"date": greg, "inserted": 0, "status": "error", "note": ""}
+        try:
+            req = _ur.Request(url, headers={"User-Agent": "Mozilla/5.0",
+                                            "X-Requested-With": "XMLHttpRequest",
+                                            "Cookie": cookie})
+            with _ur.urlopen(req, timeout=25) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+            payload = json.loads(body)
+            items = payload if isinstance(payload, list) else None
+            if items is None:
+                for v in (payload or {}).values() if isinstance(payload, dict) else []:
+                    if isinstance(v, list) and v:
+                        items = v
+                        break
+            if not items:
+                entry["status"], entry["note"] = "empty", "پاسخ بدون داده (روز بازار نبوده؟)"
+            else:
+                con.execute("INSERT OR REPLACE INTO arena_momentum_raw "
+                            "(ins_code, date_greg, payload, fetched_at) VALUES (?,?,?,?)",
+                            (str(ins_code), greg, body,
+                             datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+                rows = _minute_items_to_rows(items, greg, name, ins_code)
+                have = {(r[0], r[1]) for r in con.execute(
+                    "SELECT date_jalali, fetch_hms FROM raw_snapshots").fetchall()}
+                new = [r for r in rows if (r["date_jalali"], r["fetch_hms"]) not in have]
+                new.sort(key=lambda r: r["fetch_hms"])
+                for r in new:
+                    con.execute(f"INSERT INTO raw_snapshots ({','.join(_RAW_COLS)}) "
+                                f"VALUES ({','.join('?' * len(_RAW_COLS))})",
+                                [r.get(c) for c in _RAW_COLS])
+                con.commit()
+                entry["status"], entry["inserted"] = "ok", len(new)
+                first = items[0] if isinstance(items[0], dict) else {}
+                keys_sample = sorted(first.keys())[:40] if first else keys_sample
+                entry["note"] = f"{len(rows)} آیتم خوانده شد"
+        except _ur.HTTPError as e:
+            entry["status"] = "auth" if e.code in (401, 403) else "error"
+            entry["note"] = f"HTTP {e.code} — کوکی معتبر نیست/منقضی شده" if e.code in (401, 403) \
+                else f"HTTP {e.code}"
+        except Exception as e:
+            entry["note"] = str(e)[:120]
+        days_res.append(entry)
+        log.append(f"• {greg}: {entry['status']} +{entry['inserted']} — {entry['note']}")
+        _t.sleep(0.3)
+    con.close()
+    return {"symbol": name, "ins_code": str(ins_code), "days": days_res,
+            "keys_sample": keys_sample}
 
 
 # کشِ پاسخ بازپخش — کلید (نماد، تاریخ، سقف فریم، پنجره روند، امضای بانک‌ها).
@@ -663,6 +886,43 @@ class Handler(BaseHTTPRequestHandler):
                         "بازپخش و جدول لایو همین نماد از فریم بعد از همین بانک می‌خوانند.",
                 "sampler": _ARENA_SAMPLERS.get(name)},
                 ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        elif path == "/api/arena_history":  # دقیقه‌های گذشته با کوکی لاگین → بانک خام
+            p = urllib.parse.parse_qs(qs)
+            name = (p.get("symbol", [""])[0] or "").strip()
+            cookie_in = (p.get("cookie", [""])[0] or "").strip()
+            try:
+                days = min(max(int(p.get("days", ["3"])[0]), 1), 20)
+            except ValueError:
+                days = 3
+            if not cookie_in and "refresh" in p:   # پاک‌کردن کوکی کش‌شده
+                try:
+                    (self.root / "data" / "arena_cookie.txt").unlink(missing_ok=True)
+                except OSError:
+                    pass
+            cookie = _arena_cookie(self.root, cookie_in)
+            if not cookie:
+                self._send(400, json.dumps({
+                    "error": "کوکی لاگین tradersarena لازم است — در پنل پرتفوی، فیلد "
+                             "«کوکی لاگین» را پر کنید (F12 ← Network ← یک درخواست "
+                             "tradersarena ← Request Headers ← مقدار کامل Cookie)"},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
+            ins = (p.get("ins", [""])[0] or "").strip() or \
+                _arena_resolve_ins(self.root, name) or ""
+            if not name or not ins:
+                self._send(404, json.dumps({
+                    "error": f"کد نماد (ins_code) برای «{name or '?'}» پیدا نشد — "
+                             "فیلد «کد نماد» پرتفوی را پر کنید و دوباره بزنید",
+                    "symbol": name},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
+            log: list[str] = []
+            out = _arena_backfill(self.root, name, str(ins), cookie, days, log)
+            out["ok"] = True
+            self._send(200, json.dumps(out, ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8")
         elif path == "/api/ui_state":  # پرتفوی/شروط/پریست‌های مشترک مرورگرها
             f = self.root / "data" / "ui_state.json"
             try:

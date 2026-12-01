@@ -85,10 +85,13 @@ def snapshot_rows(ins: str, cookie: str | None) -> tuple[list[str], list[list]]:
     return header, rows
 
 
-def history_sheet(wb, ins: str, ymd: str, cookie: str | None, log: list[str]) -> bool:
-    """یک روز → یک شیت. True اگر دادهٔ معتبر بود."""
+def history_sheet(wb, ins: str, ymd: str, cookie: str | None, log: list[str],
+                  dump: dict | None = None) -> bool:
+    """یک روز → یک شیت. True اگر دادهٔ معتبر بود. dump: نگه‌داشتن پاسخ خام."""
     from openpyxl import Workbook  # noqa: PLC0415 (ناموفق → پیام روشن)
     code, body = _get(f"{BASE}/{ins}/histo-momentums/{ymd}", cookie)
+    if dump is not None:
+        dump[ymd] = body[:200000]
     if code == 401:
         log.append(f"• {ymd}: HTTP 401 — این بخش نیاز به لاگین پولی tradersarena دارد؛ "
                    "کوکی لاگین را با --cookie بدهید")
@@ -137,6 +140,9 @@ def main() -> None:
     ap.add_argument("--date", default="", help="روزها به شکل 20261201 یا 20261201,20261130")
     ap.add_argument("--days", type=int, default=0, help="N روز گذشته (از امروز مرورگر)")
     ap.add_argument("--cookie", default="", help="کوکی لاگین tradersarena برای بخش تاریخچه")
+    ap.add_argument("--dump-json", action="store_true",
+                    help="پاسخ خام هر روز در فایل .dump.json کنار خروجی — برای "
+                         "فرستادن ساختار واقعی ستون‌ها به سازنده")
     ap.add_argument("-o", "--output", default="")
     a = ap.parse_args()
 
@@ -144,6 +150,7 @@ def main() -> None:
     wb = Workbook()
     wb.remove(wb.active)
     log: list[str] = []
+    dump: dict = {} if a.dump_json else None
 
     # ۱) اسنپ‌شات لحظه‌ای — همیشه
     ws = wb.create_sheet("اسنپ‌شات لحظه‌ای")
@@ -162,17 +169,37 @@ def main() -> None:
         days = [(today - timedelta(days=k)).strftime("%Y%m%d") for k in range(a.days)]
     else:
         days = [_date.today().strftime("%Y%m%d")]
-    ok = sum(history_sheet(wb, a.ins, d, a.cookie or None, log) for d in days)
+    ok = sum(history_sheet(wb, a.ins, d, a.cookie or None, log, dump) for d in days)
 
     out = a.output or (f"{a.name or 'نماد'}_تاریخچه_tradersarena.xlsx")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if dump is not None and dump:
+        dp = out.with_suffix(".dump.json")
+        dp.write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
+        print(f"• پاسخ خام هر روز → {dp} (همین فایل را برای بازکردن نگاشت کامل ستون‌ها بفرستید)")
     wl = wb.create_sheet("گزارش")
     for ln in log:
         wl.append([ln])
+    keys_note = ""
+    if dump:
+        for v in dump.values():
+            try:
+                d = json.loads(v)
+                items = d if isinstance(d, list) else next(
+                    (x for x in d.values() if isinstance(x, list) and x), None)
+                if items and isinstance(items[0], dict):
+                    keys_note = "ستون‌های پاسخ: " + ", ".join(sorted(items[0].keys()))
+                    break
+            except Exception:
+                pass
+    if keys_note:
+        wl.append([keys_note])
     wl.append([f"جمع شیت‌های تاریخچهٔ معتبر: {ok} از {len(days)}"])
     wb.save(out)
     print(f"✓ {out} — اسنپ‌شات لحظه‌ای + {ok} شیت تاریخچه")
+    if keys_note:
+        print("  " + keys_note)
     for ln in log:
         print("  " + ln)
     if ok == 0 and days:
