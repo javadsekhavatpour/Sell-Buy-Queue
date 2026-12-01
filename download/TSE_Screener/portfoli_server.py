@@ -453,6 +453,13 @@ class Handler(BaseHTTPRequestHandler):
                     return
             self._send(404, "history.html کنار portfoli_server.py نیست.".encode("utf-8"),
                        "text/plain; charset=utf-8")
+        elif path == "/dash_panels.js":  # داشبورد مشترک شروط/پیش‌فرض‌ها/پرتفوی
+            for f in (HERE / "dash_panels.js", self.root / "dash_panels.js"):
+                if f.exists():
+                    self._send(200, f.read_bytes(), "text/javascript; charset=utf-8")
+                    return
+            self._send(404, "dash_panels.js کنار portfoli_server.py نیست.".encode("utf-8"),
+                       "text/plain; charset=utf-8")
         elif path == "/api/hexport":  # گزارش اکسل سابقه — همان ستون‌های جدول history.html
             try:
                 p = urllib.parse.parse_qs(qs)
@@ -641,6 +648,10 @@ def main() -> None:
     args = ap.parse_args()
 
     Handler.root = Path(args.root) if args.root else HERE
+    # ریشهٔ پروژه هم در sys.path — history_dashboard/early_warning از ریشهٔ --root
+    # پیدا می‌شوند حتی وقتی سرور از پکیج تستِ جدا از پروژه اجرا می‌شود
+    if Handler.root != HERE:
+        sys.path.insert(0, str(Handler.root))
     url = f"http://localhost:{args.port}/"
     print(f"✓ داشبورد لایو portfoli → {url}")
     print("  دادهٔ لایو از بانک‌های خام؛ تازه‌سازی خودکار هر ۳۰ ثانیه. توقف: Ctrl+C")

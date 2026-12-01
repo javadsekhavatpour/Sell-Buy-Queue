@@ -410,6 +410,13 @@ def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
         bcp = _signed_power(bic / bsc)
         if bcp is not None:
             out["buyer_power_count"] = round(bcp, 2)
+        # اختلاف کدها و نسبت سادهٔ تعداد خریدار/فروشندهٔ جلسهٔ قبل — قابل مقایسه با
+        # ستون‌های گروه «تغییرات» و شاخص مشتق امروز (درخواست کاربر ۱۴۰۵-۰۹-۰۸)
+        out["code_diff"] = int(bic - bsc)
+        out["buyer_seller_count_ratio"] = round(bic / bsc, 2)
+    if biv is not None and siv is not None and bic and bsc:
+        # اختلاف سرانهٔ خرید و فروش حقیقی جلسهٔ قبل — هم‌فرمول با per_capita_diff امروز
+        out["per_capita_diff"] = round(biv / max(bic, 1) - siv / max(bsc, 1), 0)
     if bic or bsc:  # ورود پول — ارزش روزانه دقیق‌تر؛ نبود → حجم×قیمتِ پایانی
         bivv, sivv = get("buy_i_value"), get("sell_i_value")
         if bivv is not None and sivv is not None:

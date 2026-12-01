@@ -1,0 +1,522 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   dash_panels.js — داشبورد مشترک مدیریت (درخواست کاربر ۱۴۰۵-۰۹-۰۸)
+   سه تب روی هر صفحهٔ جدول‌دار (دیده‌بان لایو، سابقهٔ نمادها و…):
+     ⚡ شروط      — گروه ۱ «مقدار ستون»: فیلد + مقدار/٪تغییر نسبت به جلسهٔ قبل + بیش/کمتر + آستانه
+                   گروه ۲ «مقایسه ۲ ستونی»: (فیلد ±عمل ±عدد) قیاس (فیلد ±عمل ±عدد) با >/</=
+     🎛 پیش‌فرض‌ها — ساخت مجموعه‌ستون پیش‌فرض با عنوان دلخواه؛ تیکِ گروه = انتخاب همهٔ
+                   فیلدهای گروه، بعد حذفِ دستیِ تک‌فیلدها؛ ذخیره/اعمال/ویرایش — مشترک بین صفحات
+     💼 پرتفوی   — تعریف نماد + درصد وزنی؛ جایگزین فهرست ثابت نمادها؛ ترتیب جداول =
+                   وزن نزولی
+   قواعد/پریست‌ها/پرتفوی در localStorage مشترک ذخیره می‌شوند تا در همهٔ صفحات در
+   دسترس باشند؛ فیلدهای هر صفحه را صاحبِ همان صفحه با init() می‌دهد. شرطی که
+   فیلدش در صفحهٔ فعلی نیست، سنجیده نمی‌شود ولی از فهرست حذف نمی‌گردد.
+   مصرف در صفحه:
+     DashPanels.init({page, fields:[{en,fa,group}], num(r,en), hist(r,en),
+                      rows(), applyCols(cols), onRules(), onPortfolio(), demo?})
+     DashPanels.open("rules"|"presets"|"pf") / toggle()
+     DashPanels.rulesActive() / activeCount() / ruleHits(r) / rowHit(r,hits) / ruleText(ru)
+     DashPanels.portfolio()  ← {items:[{name,weight}], only}
+   ═══════════════════════════════════════════════════════════════════════════ */
+"use strict";
+(function(){
+const LS_RULES  = "pf_rules_v1", LS_RMODE = "pf_rules_mode_v1",
+      LS_PRESETS = "pf_user_presets_v1", LS_PF = "pf_portfolio_v1";
+const load = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
+const save = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ } };
+
+/* ───────── وضعیت مشترک ───────── */
+let adapter = null, viewEl = null, curTab = "rules";
+let rules = load(LS_RULES) || [];
+rules.forEach(r => { if (!r.type) r.type = "col"; });   // قواعد قدیمی = گروه ۱
+let rulesMode = load(LS_RMODE) || "all";
+let presets = load(LS_PRESETS) || [];
+let pf = load(LS_PF);
+if (!pf || !Array.isArray(pf.items))
+  pf = {items: (pf && Array.isArray(pf.items)) ? pf.items : [], only: true};
+const listeners = [];
+const notify = () => listeners.forEach(f => { try{ f(); }catch(e){ /* صفحه */ } });
+const persistRules = () => { save(LS_RULES, rules); };
+const persistAll = () => { save(LS_RULES, rules); save(LS_RMODE, rulesMode);
+                           save(LS_PRESETS, presets); save(LS_PF, pf); };
+
+/* ───────── سنجش قواعد ───────── */
+const AR_OPS = {none: "بدون عمل", add: "جمع (+)", sub: "تفریق (−)",
+                mul: "ضرب (×)", div: "تقسیم (÷)"};
+const CMP_OPS = {gt: "بیشتر از", lt: "کمتر از", eq: "مساوی با"};
+const faName = en => {
+  const f = (adapter.fields || []).find(x => x.en === en);
+  return f ? f.fa : null;
+};
+const faOrKey = en => faName(en) || ("«" + en + "» — در این صفحه ناموجود");
+/* فیلدهای عددی — برای دراپ‌داون شروط؛ فیلدهای متنی (وضعیت/روند/تاریخ و…)
+   قیاس عددی بی‌معنا دارند و فقط در «پیش‌فرض‌ها» (ستون‌ها) مجازند */
+const numFields = () => (adapter.fields || [])
+  .filter(f => !(adapter.isText && adapter.isText(f.en)));
+function sideVal(r, s){
+  if (!adapter || !adapter.num) return null;
+  const f = adapter.num(r, s.en);
+  if (f === null || f === undefined || !isFinite(f)) return null;
+  const n = Number(s.num);
+  switch (s.ar){
+    case "add": return isFinite(n) ? f + n : null;
+    case "sub": return isFinite(n) ? f - n : null;
+    case "mul": return isFinite(n) ? f * n : null;
+    case "div": return (isFinite(n) && n !== 0) ? f / n : null;
+    default:    return f;
+  }
+}
+function evalRule(r, ru){
+  if (ru.type === "cmp2"){
+    const lv = sideVal(r, ru.L), rv = sideVal(r, ru.R);
+    if (lv === null || rv === null) return null;
+    const eps = 1e-9 * Math.max(1, Math.abs(lv), Math.abs(rv));
+    const hit = ru.cmp === "gt" ? lv > rv
+              : ru.cmp === "lt" ? lv < rv
+              : Math.abs(lv - rv) <= eps;      // eq با رواداری
+    return {hit, cur: lv, cur2: rv};
+  }
+  let cur = adapter.num(r, ru.en);
+  cur = (cur === null || cur === undefined) ? NaN : Number(cur);
+  if (ru.mode === "chg"){   // ٪ تغییر نسبت به جلسهٔ قبل — مقدار مبنا از adapter.hist
+    const p = adapter.hist ? adapter.hist(r, ru.en) : NaN;
+    if (!isFinite(cur) || !isFinite(Number(p)) || !Number(p)) return null;
+    cur = (cur - Number(p)) / Math.abs(Number(p)) * 100;
+  }
+  const th = Number(ru.value);
+  if (!isFinite(cur) || !isFinite(th)) return null;
+  return {hit: ru.op === "gt" ? cur > th : cur < th, cur};
+}
+const activeRules = () => rules.filter(ru => ru.on !== false);
+const rulesActive = () => activeRules().length > 0;
+const activeCount = () => activeRules().length;
+function ruleHits(r){
+  const out = [];
+  if (!rulesActive()) return out;
+  for (const ru of activeRules()){
+    const res = evalRule(r, ru);
+    if (res && res.hit)
+      out.push({rule: ru, en: ru.type === "cmp2" ? ru.L.en : ru.en,
+                desc: ruleText(ru), cur: res.cur, cur2: res.cur2});
+  }
+  return out;
+}
+function rowHit(r, hits){
+  const on = activeRules();
+  if (!on.length) return false;
+  const hs = hits || ruleHits(r);
+  const hitSet = new Set(hs.map(h => h.rule.id));
+  return rulesMode === "any" ? on.some(ru => hitSet.has(ru.id))
+                             : on.every(ru => hitSet.has(ru.id));
+}
+function ruleText(ru){
+  if (ru.type === "cmp2"){
+    const side = s => `${faOrKey(s.en)}` +
+      (s.ar && s.ar !== "none" ? ` ${AR_OPS[s.ar].replace(/ \(.+\)/, "")} ${s.num}` : "");
+    return `مقایسه ۲ ستونی: ${side(ru.L)} ${CMP_OPS[ru.cmp] || ru.cmp} ${side(ru.R)}`;
+  }
+  return `${faOrKey(ru.en)} — ${ru.mode === "chg" ? "٪تغییر نسبت به جلسهٔ قبل" : "مقدار"}` +
+         ` ${ru.op === "gt" ? "بیشتر از" : "کمتر از"} ${ru.value}`;
+}
+
+/* ───────── CSS داشبورد — یک‌بار تزریق می‌شود ───────── */
+const CSS = `
+.dp-view{position:fixed;inset:0;z-index:60;background:var(--dp-bg,#eef1f6);
+         display:flex;flex-direction:column;overflow:auto;padding:12px 16px}
+.dp-view[hidden]{display:none}
+.dp-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.dp-title{background:#4a72c4;color:#fff;border:1px solid #3c5ea8;border-radius:6px;
+          padding:6px 18px;font-weight:700;font-size:16px;white-space:nowrap}
+.dp-tabbtn{background:#fff;border:1px solid #c9d3e4;border-radius:6px;padding:6px 14px;
+           font:inherit;cursor:pointer;white-space:nowrap}
+.dp-tabbtn.on{background:#4a72c4;color:#fff;border-color:#4a72c4}
+.dp-chip{border:1px solid #c9d3e4;background:#fff;border-radius:6px;padding:4px 12px;
+         font-size:12.5px;color:#41506b}
+.dp-btn{background:#fff;border:1px solid #c9d3e4;border-radius:6px;padding:6px 14px;
+        font:inherit;cursor:pointer;white-space:nowrap}
+.dp-btn:hover{background:#dce6f8}
+.dp-btn.primary{background:#4a72c4;color:#fff;border-color:#3c5ea8}
+.dp-btn.del{border-color:#d93025;color:#d93025}
+.dp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;
+        border:1px solid #c9d3e4;border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.dp-row.off{opacity:.55}
+.dp-row select,.dp-row input[type=number],.dp-row input[type=text]{font:inherit;
+  border:1px solid #c9d3e4;border-radius:8px;padding:5px 8px;background:#fff}
+.dp-row input[type=number]{width:110px;direction:ltr;text-align:left}
+.dp-row input[type=text]{min-width:120px}
+.dp-fld{min-width:190px;max-width:100%}
+.dp-hits{flex:1;min-width:170px;font-size:11.5px;color:#8a93a6}
+.dp-hits b{color:#1c2b45}
+.dp-tag{background:#eef3ff;border:1px solid #b7c6e6;color:#2f5597;border-radius:6px;
+        padding:2px 10px;font-size:11px;font-weight:700;white-space:nowrap}
+.dp-tag.cmp2{background:#fff6e0;border-color:#e8c96a;color:#7a5b00}
+.dp-on{accent-color:#4a72c4;transform:scale(1.3);margin-inline-end:2px}
+.dp-note{font-size:12px;color:#41506b;margin:4px 2px 10px;line-height:1.9}
+.dp-gblock{background:#fff;border:1px solid #c9d3e4;border-radius:10px;
+           padding:8px 12px;margin-bottom:8px}
+.dp-ghead{display:flex;gap:10px;align-items:center;font-weight:700;font-size:13px;
+          padding-bottom:4px;border-bottom:1px dashed #dfe6f2;margin-bottom:6px}
+.dp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
+         gap:2px 12px}
+.dp-ci{display:flex;gap:6px;align-items:center;padding:2px 6px;border-radius:5px;
+       font-size:12.5px}
+.dp-ci:hover{background:#dce6f8}
+.dp-ci input{accent-color:#4a72c4}
+tr.dp-hit td{background:#fffbe6}
+tr.dp-hit td:first-child{box-shadow:inset 3px 0 0 #f0c419}
+.dp-badge{background:#ffe066;color:#6b4e00;font-weight:700;border-radius:3px;
+          padding:0 4px;box-shadow:0 0 0 1px #d9b300;cursor:help;font-size:11px}
+.dp-pfw{display:inline-block;background:#e8f2e4;border:1px solid #9dc98d;color:#2f6b1e;
+        border-radius:5px;padding:0 6px;font-size:10px;font-weight:700}
+@media (max-width:640px){
+  .dp-view{padding:8px}
+  .dp-row input[type=number]{width:88px}
+  .dp-fld{min-width:140px}
+}`;
+
+function ensureView(){
+  if (viewEl) return viewEl;
+  const st = document.createElement("style");
+  st.id = "dp-style"; st.textContent = CSS;
+  document.head.appendChild(st);
+  viewEl = document.createElement("div");
+  viewEl.className = "dp-view"; viewEl.hidden = true;
+  viewEl.innerHTML = `
+  <div class="dp-head">
+    <div class="dp-title">🧭 داشبورد مدیریت</div>
+    <button class="dp-tabbtn" data-tab="rules">⚡ شروط</button>
+    <button class="dp-tabbtn" data-tab="presets">🎛 پیش‌فرض‌ها</button>
+    <button class="dp-tabbtn" data-tab="pf">💼 پرتفوی</button>
+    <span class="dp-chip" id="dp-pageinfo"></span>
+    <span style="flex:1"></span>
+    <button class="dp-btn primary" id="dp-close">✕ بازگشت به جدول</button>
+  </div>
+  <div class="dp-pane" data-pane="rules">
+    <div class="dp-row" style="background:transparent;border:none;padding:4px 2px">
+      <button class="dp-btn" id="dp-add-col">➕ شرط «مقدار ستون»</button>
+      <button class="dp-btn" id="dp-add-cmp2">➕ شرط «مقایسه ۲ ستونی»</button>
+      <button class="dp-btn" id="dp-demo" hidden>شروط پیشنهادی</button>
+      <button class="dp-btn del" id="dp-clear">حذف همه</button>
+      <label class="dp-chip" title="ته‌رنگ سطر: همه = سطری که هر شروطش برقرار است (AND)، هرکدام = کافی است یکی برقرار شود (OR)">ترکیب سطر:
+        <select id="dp-mode"><option value="all">همهٔ شروط</option><option value="any">هرکدام</option></select>
+      </label>
+    </div>
+    <div class="dp-note">گروه ۱ «مقدار ستون»: فیلد + (مقدار یا ٪تغییر نسبت به جلسهٔ قبل) + کمتر/بیشتر + عدد آستانه.
+      گروه ۲ «مقایسه ۲ ستونی»: هر طرف = فیلد + عمل چهارگانه (+ − × ÷) + عدد؛ قیاس دو طرف با بیشتر/کمتر/مساوی.
+      شرطِ برقرار → نشان زرد ⚡ روی سلول فیلد (طرف اول در مقایسه ۲ ستونی) + ته‌رنگ سطر.</div>
+    <div id="dp-rules-list"></div>
+  </div>
+  <div class="dp-pane" data-pane="presets" hidden>
+    <div class="dp-note">مجموعه‌ستون پیش‌فرض بسازید: عنوان بگذارید، تیکِ هر «گروه» همهٔ فیلدهای آن گروه
+      را انتخاب می‌کند و بعد می‌توانید تک‌تک حذف کنید. «اعمال» همان ستون‌ها را روی صفحهٔ فعلی
+      می‌گذارد؛ تعریف‌ها بین همهٔ صفحات مشترک است (فیلدهای ناموجود در صفحه، اعمال نمی‌شوند).</div>
+    <div class="dp-row">
+      <input type="text" id="dp-preset-title" placeholder="عنوان پیش‌فرض (مثلاً: پورتفوی من)">
+      <button class="dp-btn primary" id="dp-preset-save">💾 ذخیره</button>
+      <button class="dp-btn" id="dp-preset-cancel" hidden>انصراف از ویرایش</button>
+    </div>
+    <div id="dp-preset-editor"></div>
+    <div id="dp-preset-list"></div>
+  </div>
+  <div class="dp-pane" data-pane="pf" hidden>
+    <div class="dp-note">نمادهای پرتفوی و درصد وزنی هرکدام را تعریف کنید. این فهرست جای «تعداد
+      نمادهای ثابت» می‌نشیند: جداول همین نمادها را نشان می‌دهند و ترتیبشان بر اساس وزن،
+      از بیشترین به کمترین است. تعریف بین همهٔ صفحات مشترک است.</div>
+    <div class="dp-row">
+      <label class="dp-chip"><input type="checkbox" id="dp-pf-only"> فقط نمادهای پرتفوی در جداول</label>
+      <button class="dp-btn" id="dp-pf-add">➕ افزودن نماد</button>
+      <span class="dp-chip" id="dp-pf-sum">جمع وزن: —</span>
+    </div>
+    <div id="dp-pf-list"></div>
+  </div>`;
+  document.body.appendChild(viewEl);
+  // تب‌ها
+  viewEl.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  viewEl.querySelector("#dp-close").addEventListener("click", close);
+  // شروط
+  viewEl.querySelector("#dp-add-col").addEventListener("click", () => {
+    rules.push({id: Date.now() + Math.random(), type: "col",
+                en: firstNumField() || (adapter.fields[0] || {}).en,
+                mode: "val", op: "gt", value: 0, on: true});
+    persistRules(); renderRules(); notify();
+  });
+  viewEl.querySelector("#dp-add-cmp2").addEventListener("click", () => {
+    const f1 = firstNumField(), f2 = (adapter.fields[1] || {}).en || f1;
+    rules.push({id: Date.now() + Math.random(), type: "cmp2", on: true,
+                L: {en: f1, ar: "none", num: 0}, cmp: "gt",
+                R: {en: f2, ar: "none", num: 0}});
+    persistRules(); renderRules(); notify();
+  });
+  viewEl.querySelector("#dp-demo").addEventListener("click", () => {
+    (adapter.demo || []).forEach((d, i) =>
+      rules.push(Object.assign({id: Date.now() + 1 + i, on: true}, d)));
+    persistRules(); renderRules(); notify();
+  });
+  viewEl.querySelector("#dp-clear").addEventListener("click", () => {
+    rules = []; persistRules(); renderRules(); notify();
+  });
+  const modeSel = viewEl.querySelector("#dp-mode");
+  modeSel.value = rulesMode;
+  modeSel.addEventListener("change", () => {
+    rulesMode = modeSel.value; save(LS_RMODE, rulesMode); renderRules(); notify();
+  });
+  // پیش‌فرض‌ها — ذخیره/انصراف ویرایشگر
+  viewEl.querySelector("#dp-preset-save").addEventListener("click", savePreset);
+  viewEl.querySelector("#dp-preset-cancel").addEventListener("click", () => {
+    editId = null; editSet = new Set(); renderPresets();
+  });
+  // پرتفوی
+  viewEl.querySelector("#dp-pf-only").addEventListener("change", e => {
+    pf.only = e.target.checked; save(LS_PF, pf); renderPf(); notifyPf();
+  });
+  viewEl.querySelector("#dp-pf-add").addEventListener("click", () => {
+    const used = new Set(pf.items.map(i => i.name));
+    const name = (adapter.symbols ? adapter.symbols() : []).find(n => !used.has(n)) || "";
+    pf.items.push({name, weight: 0}); save(LS_PF, pf); renderPf(); notifyPf();
+  });
+  return viewEl;
+}
+const firstNumField = () => {
+  const fs = numFields();
+  return fs.length ? fs[0].en : null;
+};
+
+/* ───────── تب شروط ───────── */
+function fldOptions(sel){
+  const groups = {};
+  numFields().forEach(f =>
+    (groups[f.group || "سایر"] = groups[f.group || "سایر"] || []).push(f));
+  let html = "";
+  for (const [g, fs] of Object.entries(groups))
+    html += `<optgroup label="${g}">` + fs.map(f =>
+      `<option value="${f.en}"${f.en === sel ? " selected" : ""}>${f.fa}</option>`).join("") + "</optgroup>";
+  if (sel && !faName(sel))   // فیلد ذخیره‌شده از صفحهٔ دیگر — حفظ شود
+    html += `<option value="${sel}" selected>${sel} — در این صفحه ناموجود</option>`;
+  return html;
+}
+const arOpts = sel => Object.entries(AR_OPS).map(([v, t]) =>
+  `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
+const cmpOpts = sel => Object.entries(CMP_OPS).map(([v, t]) =>
+  `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
+function hitsPreview(ru){
+  const rows = (adapter.rows ? adapter.rows() : [])
+    .map(r => ({r, res: evalRule(r, ru)})).filter(x => x.res && x.res.hit);
+  if (!rows.length) return '<span style="color:#8a93a6">هیچ نمادی الان برقرار نیست</span>';
+  const names = rows.slice(0, 12).map(x => x.r.symbol).join("، ");
+  return `<b>${rows.length} نماد:</b> ${names}${rows.length > 12 ? " …" : ""}`;
+}
+function renderRules(){
+  const list = viewEl.querySelector("#dp-rules-list");
+  const demoBtn = viewEl.querySelector("#dp-demo");
+  demoBtn.hidden = !adapter.demo;
+  if (!rules.length){
+    list.innerHTML = '<div class="dp-note" style="padding:18px;text-align:center">شرطی تعریف نشده — یکی از دکمه‌های «➕» یا «شروط پیشنهادی» را بزنید.</div>';
+    return;
+  }
+  list.innerHTML = rules.map((ru, i) => {
+    if (ru.type === "cmp2"){
+      return `<div class="dp-row${ru.on === false ? " off" : ""}">
+        <input type="checkbox" class="dp-on" data-act="on" data-i="${i}"${ru.on === false ? "" : " checked"} title="فعال/غیرفعال">
+        <span class="dp-chip">${i + 1}</span>
+        <span class="dp-tag cmp2">مقایسه ۲ ستونی</span>
+        <span>(</span>
+        <select class="dp-fld" data-act="L.en" data-i="${i}">${fldOptions(ru.L.en)}</select>
+        <select data-act="L.ar" data-i="${i}" title="عمل محاسباتی">${arOpts(ru.L.ar)}</select>
+        <input type="number" step="any" data-act="L.num" data-i="${i}" value="${ru.L.num ?? ""}" title="مقدار عددی طرف اول">
+        <span>)</span>
+        <select data-act="cmp" data-i="${i}" title="شرط قیاس">${cmpOpts(ru.cmp)}</select>
+        <span>(</span>
+        <select class="dp-fld" data-act="R.en" data-i="${i}">${fldOptions(ru.R.en)}</select>
+        <select data-act="R.ar" data-i="${i}" title="عمل محاسباتی">${arOpts(ru.R.ar)}</select>
+        <input type="number" step="any" data-act="R.num" data-i="${i}" value="${ru.R.num ?? ""}" title="مقدار عددی طرف دوم">
+        <span>)</span>
+        <span class="dp-hits">${hitsPreview(ru)}</span>
+        <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف شرط">🗑</button>
+      </div>`;
+    }
+    return `<div class="dp-row${ru.on === false ? " off" : ""}">
+      <input type="checkbox" class="dp-on" data-act="on" data-i="${i}"${ru.on === false ? "" : " checked"} title="فعال/غیرفعال">
+      <span class="dp-chip">${i + 1}</span>
+      <span class="dp-tag">مقدار ستون</span>
+      <select class="dp-fld" data-act="en" data-i="${i}" title="نام فیلد">${fldOptions(ru.en)}</select>
+      <select data-act="mode" data-i="${i}" title="حالت قیاس">
+        <option value="val"${ru.mode === "val" ? " selected" : ""}>مقدار</option>
+        <option value="chg"${ru.mode === "chg" ? " selected" : ""}>٪ تغییر نسبت به جلسهٔ قبل</option>
+      </select>
+      <select data-act="op" data-i="${i}" title="قیاس">
+        <option value="gt"${ru.op === "gt" ? " selected" : ""}>بیشتر از</option>
+        <option value="lt"${ru.op === "lt" ? " selected" : ""}>کمتر از</option>
+      </select>
+      <input type="number" step="any" data-act="value" data-i="${i}" value="${ru.value ?? ""}" placeholder="مقدار" title="عدد آستانه">
+      <span class="dp-hits">${hitsPreview(ru)}</span>
+      <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف شرط">🗑</button>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("[data-act]").forEach(el => {
+    const i = Number(el.dataset.i), act = el.dataset.act;
+    const apply = () => { persistRules(); renderRules(); notify(); };
+    if (act === "del") el.addEventListener("click", () => { rules.splice(i, 1); apply(); });
+    else if (act === "on") el.addEventListener("change", () => { rules[i].on = el.checked; apply(); });
+    else if (act === "L.en" || act === "R.en"){
+      el.addEventListener("change", () => { rules[i][act[0]].en = el.value; apply(); });
+    } else if (act === "L.ar" || act === "R.ar"){
+      el.addEventListener("change", () => { rules[i][act[0]].ar = el.value; apply(); });
+    } else if (act === "L.num" || act === "R.num"){
+      el.addEventListener("change", () => { rules[i][act[0]].num = Number(el.value); apply(); });
+    } else el.addEventListener("change", () => {
+      rules[i][act] = act === "value" ? Number(el.value) : el.value; apply();
+    });
+  });
+}
+
+/* ───────── تب پیش‌فرض‌ها ───────── */
+let editId = null, editSet = new Set();
+function groupState(gens){   // وضعیت تیک گروه: همه/هیچ/بخشی
+  const inC = gens.filter(en => editSet.has(en)).length;
+  return inC === 0 ? 0 : inC === gens.length ? 2 : 1;
+}
+function renderPresets(){
+  const ed = viewEl.querySelector("#dp-preset-editor");
+  const title = viewEl.querySelector("#dp-preset-title");
+  const cancel = viewEl.querySelector("#dp-preset-cancel");
+  cancel.hidden = editId === null;
+  title.value = editId === null ? title.value
+    : (presets.find(p => p.id === editId) || {}).title || "";
+  const groups = {};
+  (adapter.fields || []).forEach(f =>
+    (groups[f.group || "سایر"] = groups[f.group || "سایر"] || []).push(f));
+  ed.innerHTML = Object.entries(groups).map(([g, fs]) => {
+    const gens = fs.map(f => f.en), st = groupState(gens);
+    return `<div class="dp-gblock">
+      <div class="dp-ghead">
+        <label style="display:flex;gap:6px;align-items:center;cursor:pointer">
+          <input type="checkbox" data-g="${g}" ${st === 2 ? "checked" : ""}> ${g}
+        </label>
+        <span class="dp-chip">${fs.length} فیلد — تیکِ گروه: همه انتخاب، دوباره: هیچ</span>
+      </div>
+      <div class="dp-grid">${fs.map(f =>
+        `<label class="dp-ci"><input type="checkbox" data-en="${f.en}"${editSet.has(f.en) ? " checked" : ""}> ${f.fa}</label>`).join("")}
+      </div></div>`;
+  }).join("");
+  ed.querySelectorAll("[data-g]").forEach(cb => cb.addEventListener("change", () => {
+    const gens = (adapter.fields || []).filter(f => (f.group || "سایر") === cb.dataset.g)
+                  .map(f => f.en);
+    if (cb.checked) gens.forEach(en => editSet.add(en));
+    else gens.forEach(en => editSet.delete(en));
+    renderPresets();
+  }));
+  ed.querySelectorAll("[data-en]").forEach(cb => cb.addEventListener("change", () => {
+    if (cb.checked) editSet.add(cb.dataset.en); else editSet.delete(cb.dataset.en);
+    const block = cb.closest(".dp-gblock"), gcb = block.querySelector("[data-g]");
+    const gens = (adapter.fields || []).filter(f => (f.group || "سایر") === gcb.dataset.g)
+                  .map(f => f.en);
+    const st = groupState(gens);
+    gcb.checked = st === 2; gcb.indeterminate = st === 1;   // تیک بخشی = مربع
+  }));
+  const lst = viewEl.querySelector("#dp-preset-list");
+  lst.innerHTML = presets.length ? presets.map((p, i) => {
+    const n = (p.cols || []).filter(en => faName(en)).length;
+    return `<div class="dp-row">
+      <span class="dp-chip">${i + 1}</span>
+      <b>${p.title || "بی‌عنوان"}</b>
+      <span class="dp-chip">${n} فیلدِ این صفحه از ${(p.cols || []).length}</span>
+      <button class="dp-btn primary" data-pact="apply" data-i="${i}">اعمال روی این صفحه</button>
+      <button class="dp-btn" data-pact="edit" data-i="${i}">ویرایش</button>
+      <button class="dp-btn del" data-pact="del" data-i="${i}">🗑</button>
+    </div>`;
+  }).join("") : '<div class="dp-note" style="text-align:center;padding:14px">پیش‌فرضی ذخیره نشده — فیلدها را تیک بزنید، عنوان بنویسید و «💾 ذخیره» کنید.</div>';
+  lst.querySelectorAll("[data-pact]").forEach(b => b.addEventListener("click", () => {
+    const i = Number(b.dataset.i), p = presets[i];
+    if (b.dataset.pact === "del"){ presets.splice(i, 1); save(LS_PRESETS, presets); renderPresets(); }
+    else if (b.dataset.pact === "edit"){ editId = p.id; editSet = new Set(p.cols || []); renderPresets(); }
+    else {   // اعمال — فقط فیلدهای موجود در این صفحه
+      const cols = (p.cols || []).filter(en => faName(en));
+      if (!cols.length){ alert("هیچ‌کدام از فیلدهای این پیش‌فرض در این صفحه موجود نیست"); return; }
+      if (adapter.applyCols) adapter.applyCols(cols);
+    }
+  }));
+}
+function savePreset(){
+  const title = viewEl.querySelector("#dp-preset-title").value.trim() || "پیش‌فرض بی‌عنوان";
+  const cols = [...editSet];
+  if (!cols.length){ alert("حداقل یک فیلد انتخاب کنید"); return; }
+  if (editId !== null){
+    const p = presets.find(x => x.id === editId);
+    if (p){ p.title = title; p.cols = cols; }
+  } else {
+    presets.push({id: Date.now() + Math.random(), title, cols});
+  }
+  editId = null; editSet = new Set();
+  save(LS_PRESETS, presets); renderPresets();
+}
+
+/* ───────── تب پرتفوی ───────── */
+function renderPf(){
+  const dl = (adapter.symbols ? adapter.symbols() : [])
+    .map(n => `<option value="${n}">`).join("");
+  const list = viewEl.querySelector("#dp-pf-list");
+  viewEl.querySelector("#dp-pf-only").checked = pf.only !== false;
+  viewEl.querySelector("#dp-pf-add").style.display =
+    adapter.symbols ? "" : "none";
+  list.innerHTML = (dl ? `<datalist id="dp-syms">${dl}</datalist>` : "") +
+    (pf.items.length ? pf.items.map((it, i) => `
+    <div class="dp-row">
+      <span class="dp-chip">${i + 1}</span>
+      <input type="text" data-pf="name" data-i="${i}" value="${it.name || ""}"
+             list="dp-syms" placeholder="نام نماد" style="min-width:130px">
+      <input type="number" data-pf="weight" data-i="${i}" value="${it.weight ?? 0}"
+             step="any" min="0" max="100" title="درصد وزنی سهم در پرتفوی">
+      <span class="dp-chip">٪ وزن</span>
+      <button class="dp-btn del" data-pf="del" data-i="${i}" title="حذف نماد">🗑</button>
+    </div>`).join("")
+    : '<div class="dp-note" style="text-align:center;padding:14px">نمادی تعریف نشده — «➕ افزودن نماد» را بزنید. تا وقتی خالی است، جداول همان فهرست ثابت قبلی را نشان می‌دهند.</div>');
+  const sum = pf.items.reduce((a, it) => a + (+it.weight || 0), 0);
+  viewEl.querySelector("#dp-pf-sum").textContent =
+    `جمع وزن: ${Math.round(sum * 100) / 100}٪` + (sum && Math.abs(sum - 100) > 0.01 ? " — جمعش ۱۰۰ نمی‌شود" : "");
+  list.querySelectorAll("[data-pf]").forEach(el => {
+    const i = Number(el.dataset.i);
+    if (el.dataset.pf === "del") el.addEventListener("click", () => {
+      pf.items.splice(i, 1); save(LS_PF, pf); renderPf(); notifyPf();
+    });
+    else el.addEventListener("change", () => {
+      pf.items[i][el.dataset.pf] = el.dataset.pf === "name"
+        ? el.value.trim() : Number(el.value);
+      save(LS_PF, pf); renderPf(); notifyPf();
+    });
+  });
+}
+const notifyPf = () => { save(LS_PF, pf); notify(); };
+
+/* ───────── باز/بسته و تب‌ها ───────── */
+function showTab(t){
+  curTab = t;
+  viewEl.querySelectorAll("[data-tab]").forEach(b =>
+    b.classList.toggle("on", b.dataset.tab === t));
+  viewEl.querySelectorAll(".dp-pane").forEach(p =>
+    p.hidden = p.dataset.pane !== t);
+  if (t === "rules") renderRules();
+  else if (t === "presets") renderPresets();
+  else renderPf();
+}
+function open(tab){
+  ensureView();
+  const info = viewEl.querySelector("#dp-pageinfo");
+  if (info) info.textContent = adapter && adapter.page ? "صفحه: " + adapter.page : "";
+  viewEl.hidden = false;
+  showTab(tab || curTab || "rules");
+}
+function close(){ if (viewEl) viewEl.hidden = true; }
+function toggle(tab){ ensureView(); if (viewEl.hidden) open(tab); else close(); }
+
+/* ───────── API عمومی ───────── */
+window.DashPanels = {
+  init(a){
+    adapter = a || {};
+    if (a && a.onChange) listeners.push(a.onChange);   // هر تغییر قاعده/پریست/پرتفوی
+  },
+  open, close, toggle,
+  rulesActive, activeCount, ruleHits, rowHit, ruleText,
+  evalRule,
+  portfolio: () => ({items: pf.items.slice(), only: pf.only !== false}),
+  portfolioCount: () => pf.items.filter(i => i.name).length,
+};
+})();

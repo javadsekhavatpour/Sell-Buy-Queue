@@ -96,6 +96,9 @@
   </span>
   <button class="btn" id="btn-collect">⬇ جمع‌آوری سابقه (آنلاین)</button>
   <button class="btn" id="btn-xlsx" title="گزارش اکسل با ستون‌های انتخابی — نماد انتخابی یا همهٔ نمادها">⬇ گزارش اکسل</button>
+  <button class="btn" id="btn-hrules" title="داشبورد شروط — گروه ۱ «مقدار ستون» و گروه ۲ «مقایسه ۲ ستونی» (فیلد±عمل±عدد قیاس فیلد±عمل±عدد)؛ روی سطرهای همین جدول سنجیده می‌شود — تعریف‌ها مشترک با دیده‌بان لایو">⚡ شروط</button>
+  <button class="btn" id="btn-hpresets" title="داشبورد «پیش‌فرض‌ها» — مجموعه‌ستون با عنوان دلخواه؛ تیکِ گروه = همهٔ فیلدهای گروه؛ تعریف‌ها مشترک با دیده‌بان لایو">🎛 پیش‌فرض‌ها</button>
+  <button class="btn" id="btn-hpf" title="پرتفوی — نماد + درصد وزنی؛ ترتیب نمادها در جدول بر اساس وزن نزولی؛ تعریف مشترک با دیده‌بان لایو">💼 پرتفوی</button>
   <button class="btn" id="btn-hcols" title="افزودن/حذف ستون‌های جدول — انتخاب در همین مرورگر ذخیره می‌شود">ستون‌ها ▾</button>
   <label title="تعداد روزهای بایگانی در portfoli_history — حداقل ۳۰ تا ۹۰ روز">بازهٔ بایگانی (روز):
     <input type="number" id="days" value="30" min="30" max="90" step="5" style="width:64px"></label>
@@ -132,6 +135,7 @@
 </table>
 </div>
 <div class="log" id="log"></div>
+<script src="dash_panels.js"></script>
 <script>
 // ستون‌های جدول سابقه — (کلید داده، برچسب)؛ مدیریت افزودن/حذف مثل دیده‌بان لایو
 const HCOLS = [
@@ -195,6 +199,7 @@ async function loadData(){
     const j = await r.json();
     if (!j.ok){ document.getElementById("st").textContent = j.error || "داده‌ای نیست"; return; }
     DATA = j;
+    buildPrevIndex();   // سطرِ روز قبل هر سطر — برای شرط «٪تغییر نسبت به جلسهٔ قبل»
     rowLimit = PAGE;  // نماد تازه ← صفحه‌بندی از اول
     const sel = document.getElementById("sym");
     sel.innerHTML = `<option value="*">همهٔ نمادها</option>` +
@@ -224,19 +229,41 @@ function applyHCols(){
 function render(){
   const tb = document.getElementById("tb");
   const pick = document.getElementById("sym").value;
-  const list = pick === "*" ? DATA.symbols : DATA.symbols.filter(s => s.name === pick);
+  /* پرتفوی وزن‌دار (تب 💼 داشبورد مشترک) — ترتیب نمادها بر اساس وزن نزولی؛
+     با «فقط نمادهای پرتفوی» بقیهٔ نمادها حذف می‌شوند (درخواست کاربر) */
+  const pfo = DashPanels.portfolio();
+  const pfwMap = (() => {
+    const items = pfo.items.filter(i => i.name);
+    return items.length ? new Map(items.map(i => [i.name, +i.weight || 0])) : null;
+  })();
+  let list = pick === "*" ? DATA.symbols : DATA.symbols.filter(s => s.name === pick);
+  if (pfwMap){
+    list = list.slice().sort((a, b) => (pfwMap.get(b.name) || 0) - (pfwMap.get(a.name) || 0));
+    if (pfo.only) list = list.filter(s => pfwMap.has(s.name));
+  }
   let html = "", rendered = 0;
   for (const s of list){
-    // سرگروه هر نماد — نام نماد + تعداد روز + آخرین روز جمع‌آوری
+    // سرگروه هر نماد — نام نماد + تعداد روز + آخرین روز جمع‌آوری (+ وزن پرتفوی)
     html += `<tr class="sym-head"><td colspan="${visible.length + 2}">نماد «${s.name}» — ${fa(s.days)} روز ` +
-            `| آخرین روز جمع‌آوری: ${s.last_collected || "—"}</td></tr>`;
+            `| آخرین روز جمع‌آوری: ${s.last_collected || "—"}` +
+            (pfwMap && pfwMap.has(s.name) ? ` | 💼 وزن: ${fa(pfwMap.get(s.name))}٪` : "") +
+            `</td></tr>`;
     const rows = s.rows.slice().reverse();  // بروزترین در بالا
     // «همهٔ نمادها» = یک سطر بروز از هر نماد؛ نماد مشخص = صفحه‌بندی ۳۰تایی
     const show = pick === "*" ? rows : rows.slice(0, rowLimit);
     rendered += show.length;
-    html += show.map(r =>
-      `<tr><td class="dt">${r.date_jalali}</td><td class="sym">${s.name}</td>` +
-      visible.map(c => `<td>${cell(r[c])}</td>`).join("") + "</tr>").join("");
+    // شروط کاربر (دو گروه) — ته‌رنگ سطر برقرار + نشان ⚡ روی سلول فیلد طرف اول
+    html += show.map(r => {
+      const hits = DashPanels.rulesActive() ? DashPanels.ruleHits(r) : [];
+      const hitCls = DashPanels.rowHit(r, hits) ? ' class="dp-hit"' : "";
+      return `<tr${hitCls}><td class="dt">${r.date_jalali}</td><td class="sym">${s.name}</td>` +
+        visible.map(c => {
+          const bh = hits.filter(h => h.en === c);
+          return `<td>${cell(r[c])}` +
+            (bh.length ? ` <span class="dp-badge" title="${bh.map(h => h.desc).join(" | ")}">⚡</span>` : "") +
+            "</td>";
+        }).join("") + "</tr>";
+    }).join("");
     if (show.length < rows.length){
       html += `<tr><td colspan="${visible.length + 2}" style="text-align:center;padding:6px">` +
               `<button class="btn" id="btn-more">۳۰ سطر بیشتر — ${fa(rows.length - show.length)} سطر باقی مانده</button>` +
@@ -388,6 +415,63 @@ document.getElementById("btn-collect").onclick = async () => {
     }
   }
 };
+/* ═════════ اتصال داشبورد مشترک مدیریت (dash_panels.js) — شروط/پیش‌فرض‌ها/پرتفوی ═════════
+   فیلدهای همین صفحه با گروه‌بندی دلخواه؛ «٪تغییر نسبت به جلسهٔ قبل» در این
+   صفحه = تغییر نسبت به سطر روز قبلِ همان نماد (prevOf). تعریف‌ها در localStorage
+   مشترک‌اند — شرطی که در دیده‌بان لایو ساخته شده اینجا هم دیده و سنجیده می‌شود. */
+const HFIELDS = [
+  {en: "close_price",    fa: "قیمت پایانی", group: "قیمت"},
+  {en: "pct_close",      fa: "٪ نوسان پایانی", group: "قیمت"},
+  {en: "flow_rial",      fa: "ورود پول (ریال)", group: "ورود پول"},
+  {en: "flow_avg5_rial", fa: "میانگین ۵ روزه ورود پول", group: "ورود پول"},
+  {en: "flow_avg10_rial", fa: "میانگین ۱۰ روزه ورود پول", group: "ورود پول"},
+  {en: "flow_avg20_rial", fa: "میانگین ۲۰ روزه ورود پول", group: "ورود پول"},
+  {en: "flow_avg30_rial", fa: "میانگین ۳۰ روزه ورود پول", group: "ورود پول"},
+  {en: "trade_volume",   fa: "حجم روز", group: "حجم"},
+  {en: "vol_avg5",  fa: "میانگین ۵ روزه حجم", group: "حجم"},
+  {en: "vol_avg10", fa: "میانگین ۱۰ روزه حجم", group: "حجم"},
+  {en: "vol_avg20", fa: "میانگین ۲۰ روزه حجم", group: "حجم"},
+  {en: "vol_avg30", fa: "میانگین ۳۰ روزه حجم", group: "حجم"},
+  {en: "buy_power",      fa: "قدرت خرید روز", group: "قدرت خرید"},
+  {en: "buy_power_avg5",  fa: "میانگین قدرت خرید ۵ روز", group: "قدرت خرید"},
+  {en: "buy_power_avg10", fa: "میانگین قدرت خرید ۱۰ روز", group: "قدرت خرید"},
+  {en: "buy_power_avg20", fa: "میانگین قدرت خرید ۲۰ روز", group: "قدرت خرید"},
+  {en: "buy_power_avg30", fa: "میانگین قدرت خرید ۳۰ روز", group: "قدرت خرید"},
+  {en: "bs_count_ratio", fa: "تعداد خریدار به فروشنده", group: "سایر"},
+  {en: "real_buy_pct",   fa: "درصد خرید حقیقی از کل", group: "سایر"},
+  {en: "reaction_pct",   fa: "واکنش قیمت (٪)", group: "سایر"},
+];
+let prevOf = new WeakMap();   // هر سطر روز → سطر روز قبل همان نماد (قدیم→جدید)
+function buildPrevIndex(){
+  prevOf = new WeakMap();
+  (DATA ? DATA.symbols : []).forEach(s => {
+    const rs = s.rows || [];
+    rs.forEach((r, i) => { if (i > 0) prevOf.set(r, rs[i - 1]); });
+  });
+}
+DashPanels.init({
+  page: "سابقهٔ نمادها",
+  fields: HFIELDS,
+  num: (r, en) => { const n = Number(r[en]); return isFinite(n) ? n : null; },
+  hist: (r, en) => { const p = prevOf.get(r); return p ? Number(p[en]) : NaN; },
+  rows: () => {
+    const pick = document.getElementById("sym").value || "*";
+    const list = !DATA ? [] :
+      (pick === "*" ? DATA.symbols : DATA.symbols.filter(s => s.name === pick));
+    return list.flatMap(s => s.rows || []);
+  },
+  applyCols: cols => {   // «پیش‌فرض‌ها» — فقط فیلدهای موجود در این صفحه
+    const c2 = cols.filter(en => en in HFA);
+    visible = c2.length ? c2 : HDEF.slice();
+    localStorage.setItem(LS_HCOLS, JSON.stringify(visible));
+    buildHHead(); render();
+  },
+  onChange: () => render(),
+  symbols: () => DATA ? DATA.symbols.map(s => s.name) : [],
+});
+document.getElementById("btn-hrules").onclick = () => DashPanels.open("rules");
+document.getElementById("btn-hpresets").onclick = () => DashPanels.open("presets");
+document.getElementById("btn-hpf").onclick = () => DashPanels.open("pf");
 loadData();
 </script>
 </body>

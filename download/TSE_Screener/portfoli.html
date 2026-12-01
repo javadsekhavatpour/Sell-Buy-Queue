@@ -142,23 +142,7 @@
   .replaybar[hidden]{display:none}   /* display:flex بر اتریبیوت hidden غلبه می‌کرد */
   .replaybar input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)}
   .replaybar .src-chip{background:#fff;border-color:var(--acc);direction:ltr}
-  /* ── نمای «شروط» — صفحهٔ مجزای مدیریت قواعد ریبون زرد (درخواست کاربر ۱۴۰۵-۰۹-۰۸) ── */
-  #rules-view{position:fixed;inset:0;z-index:60;background:var(--bg,#e9edf2);
-              display:flex;flex-direction:column;overflow:auto;padding:12px 16px}
-  #rules-view[hidden]{display:none}
-  .rules-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-  .rules-head .src-chip{background:#fff}
-  .rule-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;
-            border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
-  .rule-row.off{opacity:.55}
-  .rule-row select,.rule-row input[type=number]{font:inherit;border:1px solid var(--line);
-            border-radius:8px;padding:5px 8px;background:#fff}
-  .rule-row input[type=number]{width:130px;direction:ltr;text-align:left}
-  .rule-row .fld{min-width:210px;max-width:100%}
-  .rule-hits{flex:1;min-width:180px;font-size:11.5px;color:var(--mut)}
-  .rule-hits b{color:var(--ink)}
-  .rule-del{border-color:var(--red);color:var(--red)}
-  .rule-on{accent-color:var(--acc);transform:scale(1.3);margin-inline-end:2px}
+  /* نمای «شروط ⚡ / پیش‌فرض‌ها 🎛 / پرتفوی 💼» — CSS و DOM در dash_panels.js تزریق می‌شود */
   /* سطری که شرطش برقرار است — ته‌رنگ زردِ بسیار ملایم + نوار زرد لبه */
   tr.rule-hit td{background:#fffbe6}
   tr.rule-hit td:first-child{box-shadow:inset 3px 0 0 #f0c419}
@@ -179,7 +163,7 @@
 <body>
 
 <div class="toolbar">
-  <div class="title-chip">📊 پورتفولیو</div>
+  <button class="title-chip" id="btn-pf" title="تعریف پرتفوی: نماد + درصد وزنی هر سهم — این فهرست جای «تعداد نمادهای ثابت» می‌نشیند و ترتیب جداول بر اساس وزن، نزولی از بیشترین به کمترین است (کلیک کنید)">📊 پورتفولیو 💼</button>
   <div class="search-wrap">
     <input id="search" type="search" placeholder="جستجوی نماد…" autocomplete="off">
   </div>
@@ -189,7 +173,8 @@
   <button class="btn" id="btn-replay" title="بازپخش شبیه‌سازی جدول از ابتدای جلسه — اگر تاریخ وارد کرده باشید از ابتدای همان روز پخش می‌شود">🎬 بازپخش جدول</button>
   <button class="btn" id="btn-history" title="سابقهٔ نمادها — جمع‌آوری تاریخچهٔ روزانه از TSETMC و داشبورد ورود پول / نسبت‌های ۵ و ۳۰ روزه / واکنش قیمت">📜 سابقهٔ نمادها</button>
   <button class="btn" id="btn-trend" title="نمای «روند جلسه»: قیمت لحظه‌ای/پایانی، حجم، آستانه‌های مجاز، ورود پول + همهٔ شاخص‌های گروه «روند جلسه» (میانگین‌های وزنی از ابتدای جلسه و روند‌ها). با زدن دوباره، ستون‌های قبلی برمی‌گردد؛ حذف ستون دلخواه از «ستون‌ها ▾»">📈 روند جلسه</button>
-  <button class="btn" id="btn-rules" title="صفحهٔ مجزای مدیریت شروط ریبون زرد — افزودن/حذف شرط: نام فیلد، مقدار یا ٪ تغییر نسبت به جلسهٔ قبل، کمتر/بیشتر از مقدار (درخواست کاربر)">⚡ شروط</button>
+  <button class="btn" id="btn-rules" title="داشبورد مدیریت شروط ریبون زرد — گروه ۱ «مقدار ستون»: فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه؛ گروه ۲ «مقایسه ۲ ستونی»: (فیلد ± عمل ± عدد) قیاس (فیلد ± عمل ± عدد) با بیشتر/کمتر/مساوی؛ ترکیب همه/هرکدام — روی همهٔ صفحات جدول‌دار در دسترس است">⚡ شروط</button>
+  <button class="btn" id="btn-presets" title="داشبورد «پیش‌فرض‌ها»: مجموعه‌ستون با عنوان دلخواه بسازید — تیک هر گروه همهٔ فیلدهای آن گروه را انتخاب می‌کند و بعد می‌توانید تک‌فیلدهای اضافی را دستی حذف کنید؛ تعریف‌ها در همهٔ صفحات (سابقهٔ نمادها و…) قابل اعمال‌اند">🎛 پیش‌فرض‌ها</button>
   <button class="btn" id="btn-preset1" title="پیش‌فرض 1 (درخواست کاربر) — قدرت خرید سرانه (حقیقی)، میانگین قدرت خرید ۵ روز، سرانه خرید/فروش، ورود/خروج پول حقیقی، میانگین ۵ روزه ورود پول، نسبت ورود پول ٪، تعداد خریدار/فروشنده حقیقی، حجم کل، میانگین ۵ روزه حجم + نسخهٔ جلسهٔ قبل همهٔ فیلدهایی که دارند. با زدن دوباره، ستون‌های قبلی برمی‌گردد">پیش‌فرض 1</button>
   <button class="btn" id="btn-export" title="گزارش اکسل جدول لایو — ستون‌های نمایان + همهٔ ستون‌های بلااستفادهٔ بانک خام؛ سطر ۲: نام فیلد بانک">⬇ گزارش اکسل</button>
   <input id="rp-date" list="rp-dates" placeholder="۱۴۰۵/۰۸/۳۰" autocomplete="off"
@@ -219,6 +204,12 @@
   <span class="src-chip" id="rp-mode" hidden>—</span>
   <button class="btn" id="rp-start" title="اولین فریم (ابتدای جلسه)">⏮</button>
   <button class="btn primary" id="rp-play">▶ پخش</button>
+  <button class="btn" id="rp-prev" title="ریبون یک واحد به عقب — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">◀ عقب</button>
+  <button class="btn" id="rp-next" title="ریبون یک واحد به جلو — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">جلو ▶</button>
+  <label class="btn" title="واحد حرکت ریبون بازپخش — تعداد فریم در هر گام (هر فریم ≈ یک نمونهٔ ~۳۰ ثانیه‌ای)">واحد حرکت:
+    <input id="rp-unit" type="number" min="1" step="1" value="1"
+           style="width:46px;border:none;background:transparent;font:inherit;text-align:center;padding:0">
+  </label>
   <input type="range" id="rp-slider" min="0" max="0" value="0" step="1">
   <span class="src-chip" id="rp-label">—</span>
   <button class="btn" id="rp-end" title="آخرین فریم">⏭</button>
@@ -246,21 +237,7 @@
   <div class="hint" id="hint"></div>
 </div>
 
-<!-- نمای مجزای «شروط» — مدیریت قواعد ریبون زرد (درخواست کاربر ۱۴۰۵-۰۹-۰۸) -->
-<div id="rules-view" hidden>
-  <div class="rules-head">
-    <div class="title-chip">⚡ شروط ریبون زرد</div>
-    <span class="src-chip">شرط برقرار → نشان زرد ⚡ روی سلول همان فیلد + ته‌رنگ زرد سطر (طبق ترکیب)؛ قواعد در همین مرورگر ذخیره می‌شوند</span>
-    <button class="btn" id="rules-add">➕ افزودن شرط</button>
-    <button class="btn" id="rules-demo" title="پنج شرط نمونه: ورود پول حقیقی، قدرت خرید تعداد، قدرت خرید سرانه، ٪ نوسان لحظه‌ای، حجم">شروط پیشنهادی</button>
-    <button class="btn rule-del" id="rules-clear">حذف همه</button>
-    <label class="btn" title="ته‌رنگ سطر: همه = سطری که هر شروطش برقرار است (AND)، هرکدام = کافی است یکی برقرار شود (OR)">ترکیب سطر:
-      <select id="rules-mode"><option value="all">همهٔ شروط</option><option value="any">هرکدام</option></select>
-    </label>
-    <button class="btn primary" id="rules-close">✕ بازگشت به جدول</button>
-  </div>
-  <div id="rules-list"></div>
-</div>
+<!-- داشبورد مشترک «شروط / پیش‌فرض‌ها / پرتفوی» — DOM و CSS در dash_panels.js ساخته می‌شود -->
 
 <footer>
   <b>راهنما:</b>
@@ -327,23 +304,43 @@
   پخش می‌شود (پیشنهاد تاریخ‌ها از بانک خام می‌آید). در حال بازپخش، دکمهٔ
   «📊 اکسل» گزارش لحظهٔ انتخابی + سری زمانی تا همان لحظه را با همین ستون‌های
   نمایان دانلود می‌کند. بازپخش از فایل (خروجی portfoli_sim.py) هم با
-  «📥 بارگذاری داده» یا <code>?replay=نام‌فایل.json</code> سر جایش است.</p>
+  «📥 بارگذاری داده» یا <code>?replay=نام‌فایل.json</code> سر جایش است.
+  ریبون بازپخش دکمهٔ «◀ عقب / جلو ▶» هم دارد و «واحد حرکت» (تعداد فریم در هر
+  گام) قابل تعریف است.</p>
+  <p><b>داشبورد مدیریت — شروط ⚡ / پیش‌فرض‌ها 🎛 / پرتفوی 💼 (۱۴۰۵-۰۹-۰۸):</b>
+  صفحهٔ شروط حالا دو گروه شرط دارد — گروه ۱ «مقدار ستون» (فیلد + مقدار یا
+  ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه) و گروه ۲ <b>«مقایسه ۲
+  ستونی»</b>: هر طرف = فیلد + عمل چهارگانه (+ − × ÷) + عدد؛ قیاس دو طرف با
+  بیشتر/کمتر/مساوی (مساوی با رواداری)؛ مثلاً «سرانه خرید − سرانهٔ فروش
+  بیشتر از ورود پول ÷ ۱۰». شرطِ برقرار نشان زرد ⚡ روی سلولِ فیلد طرف اول و
+  ته‌رنگ سطر می‌گذارد؛ ترکیب همه/هرکدام روی هر دو گروه اعمال می‌شود. همین
+  شروط روی داشبورد «سابقهٔ نمادها» هم سنجیده می‌شوند (فیلدهای همان صفحه).
+  تب «🎛 پیش‌فرض‌ها» جایگزین پریست‌های ثابت است: با عنوان دلخواه مجموعه‌ستون
+  بسازید — تیکِ هر گروه همهٔ فیلدهای آن گروه را انتخاب می‌کند و بعد
+  می‌توانید تک‌فیلدها را دستی بردارید؛ «اعمال» همان ستون‌ها را روی صفحهٔ
+  فعلی می‌گذارد و تعریف‌ها بین همهٔ صفحات مشترک‌اند. تب «💼 پرتفوی» (کلیک روی
+  عنوان «📊 پورتفولیو») نمادها و درصد وزنی هر سهم را تعریف می‌کند — این
+  فهرست جای تعداد نمادهای ثابت می‌نشیند، ترتیب جداول بر اساس وزن نزولی است
+  و وزن هر سهم کنار نامش دیده می‌شود. فیلدهای جلسهٔ قبل هم کامل‌تر شدند:
+  «قدرت خرید تعداد (حقیقی)»، «اختلاف کدها»، «اختلاف سرانه‌ها» و «نسبت تعداد
+  خریدار به فروشنده» حالا برای جلسهٔ قبل هم محاسبه و قابل شروط/مقایسه‌اند.</p>
 </footer>
 
+<script src="dash_panels.js"></script>
 <script>
 "use strict";
 /* ───────── دادهٔ نمادها (از config/symbols.json پروژه تزریق می‌شود) ───────── */
 const SYMBOLS = [{"name": "سرود", "ins_code": "11964419322927535", "market_label": "سهام عادی", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "دابور", "ins_code": "61332057061846617", "market_label": "سهام عادی", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "اهرم", "ins_code": "17914401175772326", "market_label": "صندوق ETF سهامی", "instrument_type": "صندوق سهامی", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "ریتون", "ins_code": "14035144070182412", "market_label": "صندوق کالای طلا", "instrument_type": "صندوق کالای طلا", "trading_hours": {"pre_open": ["11:30", "12:00"], "continuous": ["12:00", "18:00"]}, "days": "شنبه تا چهارشنبه"}, {"name": "فسوژ", "ins_code": "56375665074210467", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "سیسکو", "ins_code": "5286237676293152", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "کاما", "ins_code": "4942127026063388", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "صبا", "ins_code": "33938004134399485", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "پخش", "ins_code": "12638840758449459", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "کپارس", "ins_code": "9698674686691945", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "رانیز", "ins_code": "13386281759834677", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "دلر", "ins_code": "4384288570322406", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "کلوند", "ins_code": "32678431934327184", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "دبالک", "ins_code": "71510396252618330", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "غدانه", "ins_code": "8234855558996646", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "سفانو", "ins_code": "4528607775462304", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}];
 
 /* ───────── هدرها — دقیقاً از شیت اصلی گزارش داشبورد (excel_report.py) ───────── */
-const GROUPS = [{"title":"وضعیت بازار","cols":[{"fa":"تاریخ شمسی","en":"date_jalali"},{"fa":"زمان دقیق","en":"fetch_hms"},{"fa":"نماد","en":"symbol"},{"fa":"فاز بازار","en":"market_phase"},{"fa":"وضعیت نماد","en":"symbol_status"},{"fa":"وضعیت داده","en":"data_status"},{"fa":"خطای دریافت","en":"fetch_error"}]},{"title":"قیمت‌ها","cols":[{"fa":"آخرین قیمت","en":"last_price"},{"fa":"قیمت پایانی","en":"close_price"},{"fa":"اولین قیمت","en":"open_price"},{"fa":"قیمت دیروز","en":"yesterday_price"},{"fa":"بالاترین روز","en":"daily_high"},{"fa":"پایین‌ترین روز","en":"daily_low"},{"fa":"کف مجاز","en":"min_allowed_price"},{"fa":"سقف مجاز","en":"max_allowed_price"}]},{"title":"بهترین قیمت و مجموع","cols":[{"fa":"بهترین خرید","en":"best_bid"},{"fa":"حجم خرید","en":"bid_volume"},{"fa":"بهترین فروش","en":"best_ask"},{"fa":"حجم فروش","en":"ask_volume"},{"fa":"تعداد سفارش خرید","en":"buy_order_count"},{"fa":"تعداد سفارش فروش","en":"sell_order_count"}]},{"title":"پنج ردیف خرید","cols":[{"fa":"bid_price_1","en":"bid_price_1"},{"fa":"bid_vol_1","en":"bid_vol_1"},{"fa":"bid_count_1","en":"bid_count_1"},{"fa":"bid_price_2","en":"bid_price_2"},{"fa":"bid_vol_2","en":"bid_vol_2"},{"fa":"bid_count_2","en":"bid_count_2"},{"fa":"bid_price_3","en":"bid_price_3"},{"fa":"bid_vol_3","en":"bid_vol_3"},{"fa":"bid_count_3","en":"bid_count_3"},{"fa":"bid_price_4","en":"bid_price_4"},{"fa":"bid_vol_4","en":"bid_vol_4"},{"fa":"bid_count_4","en":"bid_count_4"},{"fa":"bid_price_5","en":"bid_price_5"},{"fa":"bid_vol_5","en":"bid_vol_5"},{"fa":"bid_count_5","en":"bid_count_5"}]},{"title":"پنج ردیف فروش","cols":[{"fa":"ask_price_1","en":"ask_price_1"},{"fa":"ask_vol_1","en":"ask_vol_1"},{"fa":"ask_count_1","en":"ask_count_1"},{"fa":"ask_price_2","en":"ask_price_2"},{"fa":"ask_vol_2","en":"ask_vol_2"},{"fa":"ask_count_2","en":"ask_count_2"},{"fa":"ask_price_3","en":"ask_price_3"},{"fa":"ask_vol_3","en":"ask_vol_3"},{"fa":"ask_count_3","en":"ask_count_3"},{"fa":"ask_price_4","en":"ask_price_4"},{"fa":"ask_vol_4","en":"ask_vol_4"},{"fa":"ask_count_4","en":"ask_count_4"},{"fa":"ask_price_5","en":"ask_price_5"},{"fa":"ask_vol_5","en":"ask_vol_5"},{"fa":"ask_count_5","en":"ask_count_5"}]},{"title":"تجمعی","cols":[{"fa":"حجم کل","en":"total_volume"},{"fa":"ارزش کل","en":"total_value"},{"fa":"تعداد معامله کل","en":"total_count"},{"fa":"حجم مبنا","en":"volume_basis"},{"fa":"حجم بازه","en":"interval_volume"},{"fa":"ارزش بازه","en":"interval_value"},{"fa":"تعداد بازه","en":"interval_count"}]},{"title":"حقیقی/حقوقی","cols":[{"fa":"خریداران حقیقی","en":"real_buy_count"},{"fa":"حجم خرید حقیقی","en":"real_buy_volume"},{"fa":"ارزش خرید حقیقی","en":"real_buy_value"},{"fa":"فروشندگان حقیقی","en":"real_sell_count"},{"fa":"حجم فروش حقیقی","en":"real_sell_volume"},{"fa":"ارزش فروش حقیقی","en":"real_sell_value"},{"fa":"خریداران حقوقی","en":"legal_buy_count"},{"fa":"حجم خرید حقوقی","en":"legal_buy_volume"},{"fa":"ارزش خرید حقوقی","en":"legal_buy_value"},{"fa":"فروشندگان حقوقی","en":"legal_sell_count"},{"fa":"حجم فروش حقوقی","en":"legal_sell_volume"},{"fa":"ارزش فروش حقوقی","en":"legal_sell_value"},{"fa":"حجم خرید حقیقی بازه","en":"interval_real_buy_volume"},{"fa":"حجم فروش حقیقی بازه","en":"interval_real_sell_volume"}]},{"title":"تغییرات","cols":[{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"per_capita_diff"},{"fa":"تفاوت ارزش خرید و فروش حقیقی","en":"real_value_diff"},{"fa":"تفاوت ارزش خرید و فروش حقوقی","en":"legal_value_diff"}]},{"title":"شاخص‌های مشتق","cols":[{"fa":"قدرت خرید تعداد (حقیقی)","en":"buyer_power_count"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"buyer_power"},{"fa":"سرانه خرید","en":"per_capita_buy_real"},{"fa":"سرانه فروش","en":"per_capita_sell_real"},{"fa":"ورود/خروج پول حقیقی","en":"real_money_flow"},{"fa":"نسبت پول حقیقی","en":"real_money_flow_ratio"},{"fa":"نسبت ورود پول ٪","en":"money_flow_ratio_pct"},{"fa":"نسبت ۵ روزه ورود پول ٪","en":"mf_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه ورود پول ٪","en":"mf_ratio_30d_pct"},{"fa":"نسبت ۵ روزه حجم ٪","en":"volume_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه حجم ٪","en":"volume_ratio_30d_pct"},{"fa":"از نظر مبلغ خرید یا فروش","en":"buy_sell_amount_side"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"buyer_seller_count_ratio"},{"fa":"امتیاز واکنش قیمت","en":"price_reaction_score"},{"fa":"تعداد خریدار حقیقی","en":"real_buy_count"},{"fa":"تعداد فروشنده حقیقی","en":"real_sell_count"},{"fa":"تعداد خریدار حقوقی","en":"legal_buy_count"},{"fa":"تعداد فروشنده حقوقی","en":"legal_sell_count"}]},{"title":"جلسهٔ قبل","cols":[{"fa":"قیمت پایانی","en":"hist_close_price"},{"fa":"ورود/خروج پول حقیقی","en":"hist_real_money_flow"},{"fa":"نسبت پول حقیقی","en":"hist_real_money_flow_ratio"},{"fa":"ارزش کل","en":"hist_total_value"},{"fa":"حجم کل","en":"hist_total_volume"},{"fa":"سرانه خرید","en":"hist_per_capita_buy_real"},{"fa":"سرانه فروش","en":"hist_per_capita_sell_real"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"hist_buyer_power"},{"fa":"تعداد خریدار حقیقی","en":"hist_real_buy_count"},{"fa":"تعداد فروشنده حقیقی","en":"hist_real_sell_count"},{"fa":"میانگین ۵ روزه ورود پول (ریال)","en":"flow_avg5_rial"},{"fa":"میانگین ۱۰ روزه ورود پول (ریال)","en":"flow_avg10_rial"},{"fa":"میانگین ۲۰ روزه ورود پول (ریال)","en":"flow_avg20_rial"},{"fa":"میانگین ۳۰ روزه ورود پول (ریال)","en":"flow_avg30_rial"},{"fa":"میانگین ۵ روزه حجم (سهم)","en":"vol_avg5"},{"fa":"میانگین ۱۰ روزه حجم (سهم)","en":"vol_avg10"},{"fa":"میانگین ۲۰ روزه حجم (سهم)","en":"vol_avg20"},{"fa":"میانگین ۳۰ روزه حجم (سهم)","en":"vol_avg30"},{"fa":"میانگین ۵ روزه ارزش معاملات","en":"val_avg5"},{"fa":"میانگین ۱۰ روزه ارزش معاملات","en":"val_avg10"},{"fa":"میانگین ۲۰ روزه ارزش معاملات","en":"val_avg20"},{"fa":"میانگین ۳۰ روزه ارزش معاملات","en":"val_avg30"},{"fa":"میانگین قدرت خرید ۵ روز","en":"buy_power_avg5"},{"fa":"میانگین قدرت خرید ۱۰ روز","en":"buy_power_avg10"},{"fa":"میانگین قدرت خرید ۲۰ روز","en":"buy_power_avg20"},{"fa":"میانگین قدرت خرید ۳۰ روز","en":"buy_power_avg30"},{"fa":"میانگین قدرت مطلق ورود پول ۵ روز اخیر (ریال)","en":"flow5_avg_abs"},{"fa":"میانگین قدرت مطلق ورود پول ۳۰ روز اخیر (ریال)","en":"flow30_avg_abs"}]},{"title":"روند جلسه","cols":[{"fa":"میانگین نسبت ورود پول (N نمادهٔ اخیر)","en":"flow_ratio_recent_avg"},{"fa":"میانگین وزنی ارزش معاملات از ابتدای جلسه","en":"avg_session_total_value"},{"fa":"میانگین وزنی سرانه خرید از ابتدای جلسه","en":"avg_session_per_capita_buy"},{"fa":"میانگین وزنی سرانه فروش از ابتدای جلسه","en":"avg_session_per_capita_sell"},{"fa":"میانگین وزنی قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"avg_session_buyer_power"},{"fa":"میانگین وزنی تعداد خریدار حقیقی از ابتدای جلسه","en":"avg_session_real_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقیقی از ابتدای جلسه","en":"avg_session_real_sell_count"},{"fa":"میانگین وزنی تعداد خریدار حقوقی از ابتدای جلسه","en":"avg_session_legal_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقوقی از ابتدای جلسه","en":"avg_session_legal_sell_count"},{"fa":"میانگین وزنی ارزش خرید حقیقی از ابتدای جلسه","en":"avg_session_real_buy_value"},{"fa":"میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه","en":"avg_session_real_sell_value"},{"fa":"روند ورود پول از ابتدای جلسه","en":"trend_flow_session"},{"fa":"روند ورود پول (N نمادهٔ اخیر)","en":"trend_flow_recent"},{"fa":"روند قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"trend_power_session"},{"fa":"روند قدرت خرید سرانه (حقیقی) (N نمادهٔ اخیر)","en":"trend_power_recent"},{"fa":"روند نوسان قیمت پایانی","en":"trend_price_volatility"},{"fa":"روند پول حقیقی","en":"trend_flow_volatility"},{"fa":"واژگونی روند","en":"trend_divergence"}]},{"title":"کیفیت داده","cols":[{"fa":"داده کامل","en":"completeness"},{"fa":"فیلدهای مفقود","en":"missing_count"}]},{"title":"نوسان","cols":[{"fa":"٪ نوسان لحظه‌ای","en":"pct_last"},{"fa":"٪ نوسان پایانی","en":"pct_close"}]}];
+const GROUPS = [{"title":"وضعیت بازار","cols":[{"fa":"تاریخ شمسی","en":"date_jalali"},{"fa":"زمان دقیق","en":"fetch_hms"},{"fa":"نماد","en":"symbol"},{"fa":"فاز بازار","en":"market_phase"},{"fa":"وضعیت نماد","en":"symbol_status"},{"fa":"وضعیت داده","en":"data_status"},{"fa":"خطای دریافت","en":"fetch_error"}]},{"title":"قیمت‌ها","cols":[{"fa":"آخرین قیمت","en":"last_price"},{"fa":"قیمت پایانی","en":"close_price"},{"fa":"اولین قیمت","en":"open_price"},{"fa":"قیمت دیروز","en":"yesterday_price"},{"fa":"بالاترین روز","en":"daily_high"},{"fa":"پایین‌ترین روز","en":"daily_low"},{"fa":"کف مجاز","en":"min_allowed_price"},{"fa":"سقف مجاز","en":"max_allowed_price"}]},{"title":"بهترین قیمت و مجموع","cols":[{"fa":"بهترین خرید","en":"best_bid"},{"fa":"حجم خرید","en":"bid_volume"},{"fa":"بهترین فروش","en":"best_ask"},{"fa":"حجم فروش","en":"ask_volume"},{"fa":"تعداد سفارش خرید","en":"buy_order_count"},{"fa":"تعداد سفارش فروش","en":"sell_order_count"}]},{"title":"پنج ردیف خرید","cols":[{"fa":"bid_price_1","en":"bid_price_1"},{"fa":"bid_vol_1","en":"bid_vol_1"},{"fa":"bid_count_1","en":"bid_count_1"},{"fa":"bid_price_2","en":"bid_price_2"},{"fa":"bid_vol_2","en":"bid_vol_2"},{"fa":"bid_count_2","en":"bid_count_2"},{"fa":"bid_price_3","en":"bid_price_3"},{"fa":"bid_vol_3","en":"bid_vol_3"},{"fa":"bid_count_3","en":"bid_count_3"},{"fa":"bid_price_4","en":"bid_price_4"},{"fa":"bid_vol_4","en":"bid_vol_4"},{"fa":"bid_count_4","en":"bid_count_4"},{"fa":"bid_price_5","en":"bid_price_5"},{"fa":"bid_vol_5","en":"bid_vol_5"},{"fa":"bid_count_5","en":"bid_count_5"}]},{"title":"پنج ردیف فروش","cols":[{"fa":"ask_price_1","en":"ask_price_1"},{"fa":"ask_vol_1","en":"ask_vol_1"},{"fa":"ask_count_1","en":"ask_count_1"},{"fa":"ask_price_2","en":"ask_price_2"},{"fa":"ask_vol_2","en":"ask_vol_2"},{"fa":"ask_count_2","en":"ask_count_2"},{"fa":"ask_price_3","en":"ask_price_3"},{"fa":"ask_vol_3","en":"ask_vol_3"},{"fa":"ask_count_3","en":"ask_count_3"},{"fa":"ask_price_4","en":"ask_price_4"},{"fa":"ask_vol_4","en":"ask_vol_4"},{"fa":"ask_count_4","en":"ask_count_4"},{"fa":"ask_price_5","en":"ask_price_5"},{"fa":"ask_vol_5","en":"ask_vol_5"},{"fa":"ask_count_5","en":"ask_count_5"}]},{"title":"تجمعی","cols":[{"fa":"حجم کل","en":"total_volume"},{"fa":"ارزش کل","en":"total_value"},{"fa":"تعداد معامله کل","en":"total_count"},{"fa":"حجم مبنا","en":"volume_basis"},{"fa":"حجم بازه","en":"interval_volume"},{"fa":"ارزش بازه","en":"interval_value"},{"fa":"تعداد بازه","en":"interval_count"}]},{"title":"حقیقی/حقوقی","cols":[{"fa":"خریداران حقیقی","en":"real_buy_count"},{"fa":"حجم خرید حقیقی","en":"real_buy_volume"},{"fa":"ارزش خرید حقیقی","en":"real_buy_value"},{"fa":"فروشندگان حقیقی","en":"real_sell_count"},{"fa":"حجم فروش حقیقی","en":"real_sell_volume"},{"fa":"ارزش فروش حقیقی","en":"real_sell_value"},{"fa":"خریداران حقوقی","en":"legal_buy_count"},{"fa":"حجم خرید حقوقی","en":"legal_buy_volume"},{"fa":"ارزش خرید حقوقی","en":"legal_buy_value"},{"fa":"فروشندگان حقوقی","en":"legal_sell_count"},{"fa":"حجم فروش حقوقی","en":"legal_sell_volume"},{"fa":"ارزش فروش حقوقی","en":"legal_sell_value"},{"fa":"حجم خرید حقیقی بازه","en":"interval_real_buy_volume"},{"fa":"حجم فروش حقیقی بازه","en":"interval_real_sell_volume"}]},{"title":"تغییرات","cols":[{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"per_capita_diff"},{"fa":"تفاوت ارزش خرید و فروش حقیقی","en":"real_value_diff"},{"fa":"تفاوت ارزش خرید و فروش حقوقی","en":"legal_value_diff"}]},{"title":"شاخص‌های مشتق","cols":[{"fa":"قدرت خرید تعداد (حقیقی)","en":"buyer_power_count"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"buyer_power"},{"fa":"سرانه خرید","en":"per_capita_buy_real"},{"fa":"سرانه فروش","en":"per_capita_sell_real"},{"fa":"ورود/خروج پول حقیقی","en":"real_money_flow"},{"fa":"نسبت پول حقیقی","en":"real_money_flow_ratio"},{"fa":"نسبت ورود پول ٪","en":"money_flow_ratio_pct"},{"fa":"نسبت ۵ روزه ورود پول ٪","en":"mf_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه ورود پول ٪","en":"mf_ratio_30d_pct"},{"fa":"نسبت ۵ روزه حجم ٪","en":"volume_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه حجم ٪","en":"volume_ratio_30d_pct"},{"fa":"از نظر مبلغ خرید یا فروش","en":"buy_sell_amount_side"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"buyer_seller_count_ratio"},{"fa":"امتیاز واکنش قیمت","en":"price_reaction_score"},{"fa":"تعداد خریدار حقیقی","en":"real_buy_count"},{"fa":"تعداد فروشنده حقیقی","en":"real_sell_count"},{"fa":"تعداد خریدار حقوقی","en":"legal_buy_count"},{"fa":"تعداد فروشنده حقوقی","en":"legal_sell_count"}]},{"title":"جلسهٔ قبل","cols":[{"fa":"قیمت پایانی","en":"hist_close_price"},{"fa":"ورود/خروج پول حقیقی","en":"hist_real_money_flow"},{"fa":"نسبت پول حقیقی","en":"hist_real_money_flow_ratio"},{"fa":"ارزش کل","en":"hist_total_value"},{"fa":"حجم کل","en":"hist_total_volume"},{"fa":"سرانه خرید","en":"hist_per_capita_buy_real"},{"fa":"سرانه فروش","en":"hist_per_capita_sell_real"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"hist_buyer_power"},{"fa":"تعداد خریدار حقیقی","en":"hist_real_buy_count"},{"fa":"تعداد فروشنده حقیقی","en":"hist_real_sell_count"},{"fa":"قدرت خرید تعداد (حقیقی)","en":"hist_buyer_power_count"},{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"hist_code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"hist_per_capita_diff"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"hist_buyer_seller_count_ratio"},{"fa":"میانگین ۵ روزه ورود پول (ریال)","en":"flow_avg5_rial"},{"fa":"میانگین ۱۰ روزه ورود پول (ریال)","en":"flow_avg10_rial"},{"fa":"میانگین ۲۰ روزه ورود پول (ریال)","en":"flow_avg20_rial"},{"fa":"میانگین ۳۰ روزه ورود پول (ریال)","en":"flow_avg30_rial"},{"fa":"میانگین ۵ روزه حجم (سهم)","en":"vol_avg5"},{"fa":"میانگین ۱۰ روزه حجم (سهم)","en":"vol_avg10"},{"fa":"میانگین ۲۰ روزه حجم (سهم)","en":"vol_avg20"},{"fa":"میانگین ۳۰ روزه حجم (سهم)","en":"vol_avg30"},{"fa":"میانگین ۵ روزه ارزش معاملات","en":"val_avg5"},{"fa":"میانگین ۱۰ روزه ارزش معاملات","en":"val_avg10"},{"fa":"میانگین ۲۰ روزه ارزش معاملات","en":"val_avg20"},{"fa":"میانگین ۳۰ روزه ارزش معاملات","en":"val_avg30"},{"fa":"میانگین قدرت خرید ۵ روز","en":"buy_power_avg5"},{"fa":"میانگین قدرت خرید ۱۰ روز","en":"buy_power_avg10"},{"fa":"میانگین قدرت خرید ۲۰ روز","en":"buy_power_avg20"},{"fa":"میانگین قدرت خرید ۳۰ روز","en":"buy_power_avg30"},{"fa":"میانگین قدرت مطلق ورود پول ۵ روز اخیر (ریال)","en":"flow5_avg_abs"},{"fa":"میانگین قدرت مطلق ورود پول ۳۰ روز اخیر (ریال)","en":"flow30_avg_abs"}]},{"title":"روند جلسه","cols":[{"fa":"میانگین نسبت ورود پول (N نمادهٔ اخیر)","en":"flow_ratio_recent_avg"},{"fa":"میانگین وزنی ارزش معاملات از ابتدای جلسه","en":"avg_session_total_value"},{"fa":"میانگین وزنی سرانه خرید از ابتدای جلسه","en":"avg_session_per_capita_buy"},{"fa":"میانگین وزنی سرانه فروش از ابتدای جلسه","en":"avg_session_per_capita_sell"},{"fa":"میانگین وزنی قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"avg_session_buyer_power"},{"fa":"میانگین وزنی تعداد خریدار حقیقی از ابتدای جلسه","en":"avg_session_real_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقیقی از ابتدای جلسه","en":"avg_session_real_sell_count"},{"fa":"میانگین وزنی تعداد خریدار حقوقی از ابتدای جلسه","en":"avg_session_legal_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقوقی از ابتدای جلسه","en":"avg_session_legal_sell_count"},{"fa":"میانگین وزنی ارزش خرید حقیقی از ابتدای جلسه","en":"avg_session_real_buy_value"},{"fa":"میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه","en":"avg_session_real_sell_value"},{"fa":"روند ورود پول از ابتدای جلسه","en":"trend_flow_session"},{"fa":"روند ورود پول (N نمادهٔ اخیر)","en":"trend_flow_recent"},{"fa":"روند قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"trend_power_session"},{"fa":"روند قدرت خرید سرانه (حقیقی) (N نمادهٔ اخیر)","en":"trend_power_recent"},{"fa":"روند نوسان قیمت پایانی","en":"trend_price_volatility"},{"fa":"روند پول حقیقی","en":"trend_flow_volatility"},{"fa":"واژگونی روند","en":"trend_divergence"}]},{"title":"کیفیت داده","cols":[{"fa":"داده کامل","en":"completeness"},{"fa":"فیلدهای مفقود","en":"missing_count"}]},{"title":"نوسان","cols":[{"fa":"٪ نوسان لحظه‌ای","en":"pct_last"},{"fa":"٪ نوسان پایانی","en":"pct_close"}]}];
 const DEFAULT_VISIBLE = ["symbol", "date_jalali", "fetch_hms", "market_phase", "symbol_status", "last_price", "close_price", "pct_last", "pct_close", "best_bid", "bid_volume", "best_ask", "ask_volume", "total_volume", "total_value", "buyer_power_count", "buyer_power", "per_capita_buy_real", "per_capita_sell_real", "real_money_flow", "real_money_flow_ratio", "money_flow_ratio_pct", "mf_ratio_5d_pct", "volume_ratio_5d_pct", "volume_ratio_30d_pct", "buy_sell_amount_side", "buyer_seller_count_ratio", "price_reaction_score", "data_status", "flow_ratio_recent_avg", "trend_flow_session", "trend_flow_recent", "trend_divergence"];
 
 /* ───────── وضعیت ───────── */
 const LS = {cols:"pf_cols_v1", favs:"pf_favs_v1", hid:"pf_hidden_v1", win:"pf_win_v1",
             tsnap:"pf_tsnap_v1", tsnap1:"pf_tsnap1_v1"};
 /* نشانگر بیلد — برای تشخیص نسخهٔ اجرایی در مرورگر (کش/استقرار قدیمی را لو می‌دهد) */
-const BUILD = "1405-09-08-b";
+const BUILD = "1405-09-08-c";
 /* گروه «جلسهٔ قبل» — مقادیرش در سطر دومِ هر نماد می‌نشیند، نه در سطر لحظه‌ای:
    • AVERAGES (۱۸ میانگین وزنی): دادهٔ جلساتِ قبل از امروز‌اند و هیچ‌وقت در سطر
      لحظه‌ای مقدار ندارند (سلولشان «—» است) — فقط سطر دوم. سطر دوم وقتی فعال است
@@ -368,7 +365,8 @@ const AVERAGES = new Set(["flow_avg5_rial","flow_avg10_rial","flow_avg20_rial",
 const HIST_ONLY = new Set(["hist_close_price","hist_real_money_flow",
   "hist_real_money_flow_ratio","hist_total_value","hist_total_volume",
   "hist_per_capita_buy_real","hist_per_capita_sell_real","hist_buyer_power",
-  "hist_real_buy_count","hist_real_sell_count"]);
+  "hist_real_buy_count","hist_real_sell_count","hist_buyer_power_count",
+  "hist_code_diff","hist_per_capita_diff","hist_buyer_seller_count_ratio"]);
 const HIST_BASE = Object.fromEntries([...HIST_ONLY].map(k =>
   [k, k.replace(/^hist_/, "")]));
 const HIST_GROUP = new Set([...AVERAGES, ...HIST_ONLY]);
@@ -395,6 +393,9 @@ const HIST_AFTER = {
   hist_per_capita_sell_real:"per_capita_sell_real",
   hist_buyer_power:"buyer_power",
   hist_real_buy_count:"real_buy_count", hist_real_sell_count:"real_sell_count",
+  hist_buyer_power_count:"buyer_power_count", hist_code_diff:"code_diff",
+  hist_per_capita_diff:"per_capita_diff",
+  hist_buyer_seller_count_ratio:"buyer_seller_count_ratio",
 };
 let visible = (load(LS.cols) || DEFAULT_VISIBLE.slice());
 // سطر دوم «جلسهٔ قبل» فعال ⇔ حداقل یک فیلدِ گروه (میانگین یا مقدار جلسهٔ قبل) در ستون‌ها باشد
@@ -672,9 +673,23 @@ function cellHTML(en, raw, row){
 }
 
 /* ───────── رندر ───────── */
+/* پرتفوی وزن‌دار کاربر (تب 💼 داشبورد مدیریت) — Map نماد → وزن؛ null = پرتفوی خالی */
+const pfWeightMap = () => {
+  const items = DashPanels.portfolio().items.filter(i => i.name);
+  return items.length ? new Map(items.map(i => [i.name, +i.weight || 0])) : null;
+};
+
 function currentRows(){
   const q = norm(document.getElementById("search").value);
-  let rows = SYMBOLS.map(s => ({...(dataRows[s.name] || {}), symbol: s.name, _meta: s}));
+  /* پرتفوی تعریف‌شده جای فهرست ثابت نمادها می‌نشیند (درخواست کاربر) — خالی بودن
+     پرتفوی = همهٔ نمادهای config مثل قبل؛ نمادِ بی‌داده هم با سلول «—» می‌آید */
+  const pfw = pfWeightMap();
+  const universe = pfw
+    ? DashPanels.portfolio().items.filter(i => i.name)
+        .map(i => SYMBOLS.find(s => s.name === i.name) || {name: i.name})
+    : SYMBOLS;
+  let rows = universe.map(s => ({...(dataRows[s.name] || {}), symbol: s.name,
+                                 _meta: s, _pfw: pfw ? pfw.get(s.name) : null}));
   if (q) rows = rows.filter(r => norm(r.symbol).includes(q) || norm(r._meta.market_label||"").includes(q));
   if (onlyFav) rows = rows.filter(r => favs.includes(r.symbol));
   // بازپخش تک‌نماد — فقط همان نماد
@@ -750,7 +765,13 @@ function renderHead(){
 
 function sortedRows(rows){
   const {en, dir} = sortState;
-  if (!en || !dir) return rows;
+  if (!en || !dir){
+    /* ترتیب پیش‌فرض با پرتفوی وزن‌دار — وزن نزولی از بیشترین به کمترین
+       (درخواست کاربر)؛ بی‌پرتفوی = ترتیب ثابت config */
+    if (rows.length && rows[0]._pfw !== null && rows[0]._pfw !== undefined)
+      return rows.slice().sort((a, b) => (b._pfw || 0) - (a._pfw || 0));
+    return rows;
+  }
   const val = r => (r[en] === null || r[en] === undefined || r[en] === "") ? null : r[en];
   const num = v => {
     if (typeof v === "number") return v;
@@ -774,12 +795,12 @@ function renderBody(){
   tb.innerHTML = rows.map((r, i) => {
     // هایلایت کل سطر هنگام واژگونی روند (نزولی = نارنجی، صعودی = سبز)
     const dvk = r.trend_divergence_kind;
-    // شروط فعال کاربر — نشان ⚡ روی سلول فیلد برقرار + ته‌رنگ سطر (صفحهٔ «شروط»)
-    const rHits = rulesActive() ? collectRuleHits(r) : [];
+    // شروط فعال کاربر (دو گروه: مقدار ستون / مقایسه ۲ ستونی) — نشان ⚡ روی سلول فیلد + ته‌رنگ سطر
+    const rHits = DashPanels.rulesActive() ? DashPanels.ruleHits(r) : [];
     /* راه‌راه با کلاس صریح (نه nth-child) تا درج سطر دوم، رنگ سطرهای بعدی را
        نیندازد؛ سطر دوم «جلسهٔ قبل» همین کلاس‌ها را می‌گیرد → دو سطر هم‌رنگ‌اند */
     const cls = ((dvk === "down" ? "div-down " : dvk === "up" ? "div-up " : "")
-              + (rowRuleHit(r, rHits) ? "rule-hit " : "")
+              + (DashPanels.rowHit(r, rHits) ? "rule-hit " : "")
               + (i % 2 ? "ev" : "")).trim();
     let t = `<tr class="${cls}">`;
     const ml = r._meta && r._meta.market_label ? r._meta.market_label : "";
@@ -793,7 +814,10 @@ function renderBody(){
          `title="بازپخش شبیه‌سازی فقط این نماد — پیش‌فرض از ابتدای جلسه؛ اگر تاریخ در نوار بالا باشد از همان روز">▶</button>` +
          `<button class="mini-replay" data-hist="${r.symbol}" ` +
          `title="سابقهٔ این نماد — داشبورد تاریخچهٔ روزانه (ورود پول، نسبت‌های ۵/۳۰ روزه، واکنش قیمت)">📜</button></div>` +
-         `<div style="font-weight:400;font-size:10.5px;color:var(--mut)">${ml}</div></td>`;
+         `<div style="font-weight:400;font-size:10.5px;color:var(--mut)">${ml}</div>` +
+         (r._pfw !== null && r._pfw !== undefined
+           ? `<div style="font-weight:700;font-size:10px;color:#2f6b1e">وزن: ${faFixed(r._pfw, 0)}٪</div>`
+           : "") + `</td>`;
     // ستون‌ها از colPlan — فیلد جلسهٔ قبل در ستون فیلد اصلی ادغام می‌شود.
     // میانگین‌ها در سطر لحظه‌ای مقدار ندارند («—») و فلش «عبور از میانگین»
     // همان‌جا می‌نشیند (AVG_CMP)؛ نشان Δ مقایسهٔ امروز/جلسهٔ قبل کنار مقدارِ
@@ -806,10 +830,12 @@ function renderBody(){
       if (AVERAGES.has(en))
         html += avgCmpBadge(en, r);
       if (rHits.length){
-        const rh = rHits.filter(h => h.rule.en === en);
+        const rh = rHits.filter(h => h.en === en);
         if (rh.length)
           html += ` <span class="cmp rfl" title="${rh.map(h =>
-            ruleDesc(h.rule) + " — مقدار فعلی: " + fmtCompact(h.res.cur)).join(" | ")}">⚡</span>`;
+            h.desc + (h.cur2 !== undefined
+              ? " — طرف اول: " + fmtCompact(h.cur) + " | طرف دوم: " + fmtCompact(h.cur2)
+              : " — مقدار فعلی: " + fmtCompact(h.cur))).join(" | ")}">⚡</span>`;
       }
       t += `<td>${html}</td>`;
     }
@@ -853,171 +879,64 @@ function renderBody(){
   if (typeof updateRulesChip === "function") updateRulesChip();   // چیپ «⚡ شروط»
 }
 
-/* ───────── شروط ریبون زرد — صفحهٔ مجزای مدیریت قواعد (درخواست کاربر ۱۴۰۵-۰۹-۰۸) ─────────
-   هر شرط = [فیلد] + [حالت: مقدار / ٪ تغییر نسبت به جلسهٔ قبل] + [کمتر/بیشتر] + [مقدار].
-   شرطِ برقرار → نشان زرد ⚡ روی سلول همان فیلد؛ سطر طبق «ترکیب» (همه/هرکدام) ته‌رنگ
-   زرد می‌گیرد. قواعد در localStorage همین مرورگر ذخیره می‌شوند و با هر تازه‌سازی
-   داده (لایو/بازپخش) دوباره سنجیده می‌شوند. */
-const RULES_LS = "pf_rules_v1", RULES_MODE_LS = "pf_rules_mode_v1";
-let rules = load(RULES_LS) || [];
-let rulesMode = load(RULES_MODE_LS) || "all";
-/* فیلدهای متنی — در فهرست شروط نمی‌آیند (قیاس عددی بی‌معناست) */
+/* ───────── داشبورد مشترک مدیریت (dash_panels.js) — شروط ۲ گروهی + پیش‌فرض‌ها + پرتفوی ─────────
+   گروه ۱ «مقدار ستون» همان قواعد قبلی است (فیلد + مقدار/٪تغییر نسبت به جلسهٔ
+   قبل + کمتر/بیشتر + آستانه)؛ گروه ۲ «مقایسه ۲ ستونی» دو طرفِ (فیلد ± عمل ±
+   عدد) را با بیشتر/کمتر/مساوی می‌سنجد. تعریف‌ها در localStorage مشترک‌اند و
+   روی هر صفحهٔ جدول‌دار (مثل سابقهٔ نمادها) هم سنجیده می‌شوند. */
 const RULE_TEXT_FIELDS = new Set(["date_jalali", "fetch_hms", "symbol", "market_phase",
   "symbol_status", "data_status", "fetch_error", "buy_sell_amount_side",
   "trend_flow_session", "trend_flow_recent", "trend_power_session",
   "trend_power_recent", "trend_price_volatility", "trend_flow_volatility",
   "trend_divergence"]);
-const RULE_FLD_GROUPS = GROUPS
-  .map(g => ({title: g.title,
-              cols: g.cols.filter(c => !RULE_TEXT_FIELDS.has(c.en))}))
-  .filter(g => g.cols.length);
+DashPanels.init({
+  page: "پورتفولیو (لایو/بازپخش)",
+  fields: GROUPS.flatMap(g => g.cols.map(c => ({en: c.en, fa: c.fa, group: g.title}))),
+  isText: en => RULE_TEXT_FIELDS.has(en),
+  num: (r, en) => {
+    /* کلیدهای hist_* — مقدار جلسهٔ قبل از hist_vals با کلید اصلی (مثل ستون merged) */
+    if (HIST_BASE[en]) return Number((r.hist_vals || {})[HIST_BASE[en]]);
+    const n = Number(r[en]);
+    return isFinite(n) ? n : null;
+  },
+  hist: (r, en) => Number((r.hist_vals || {})[en]),   // مبنا برای «٪تغییر نسبت به جلسهٔ قبل»
+  rows: () => currentRows(),
+  applyCols: cols => {   // «پیش‌فرض‌ها» — ستون‌های انتخابی با جایگذاری هوشمند
+    visible = ["symbol"];
+    addCols(cols.filter(c => c !== "symbol"));
+    save(LS.cols, visible);
+    syncChooserChecks(); syncGroupBoxes(); renderAll();
+  },
+  onChange: () => { renderAll(); updateRulesChip(); },
+  symbols: () => SYMBOLS.map(s => s.name),
+  demo: [   // شروط پیشنهادی — نمونه‌هایی از هر دو گروه (قابل ویرایش/حذف)
+    {type: "col", en: "real_money_flow",   mode: "val", op: "gt", value: 0},
+    {type: "col", en: "buyer_power_count", mode: "val", op: "gt", value: 1},
+    {type: "col", en: "buyer_power",       mode: "val", op: "gt", value: 1},
+    {type: "col", en: "pct_last",          mode: "val", op: "gt", value: 3},
+    {type: "col", en: "total_volume",      mode: "chg", op: "gt", value: 20},
+    {type: "cmp2", L: {en: "real_money_flow", ar: "none", num: 0}, cmp: "gt",
+     R: {en: "hist_real_money_flow", ar: "none", num: 0}},   // ورود پول امروز > کل جلسهٔ قبل
+  ],
+});
 
-function rulesActive(){ return rules.some(ru => ru.on !== false); }
-
-function evalRule(r, ru){
-  /* خروجی: null = سنجیدنی نیست (فیلد خالی/مبنای صفر)؛ {hit, cur} = نتیجه.
-     حالت chg = ٪ تغییر نسبت به جلسهٔ قبل از hist_vals — (امروز−دیروز)÷|دیروز|×۱۰۰ */
-  let cur = Number(r[ru.en]);
-  if (ru.mode === "chg"){
-    const p = Number((r.hist_vals || {})[ru.en]);
-    if (!isFinite(cur) || !isFinite(p) || !p) return null;
-    cur = (cur - p) / Math.abs(p) * 100;
-  }
-  const th = Number(ru.value);
-  if (!isFinite(cur) || !isFinite(th)) return null;
-  return {hit: ru.op === "gt" ? cur > th : cur < th, cur};
-}
-
-function collectRuleHits(r){
-  const out = [];
-  for (const ru of rules){
-    if (ru.on === false) continue;
-    const res = evalRule(r, ru);
-    if (res && res.hit) out.push({rule: ru, res});
-  }
-  return out;
-}
-
-function rowRuleHit(r, hits){
-  if (!rulesActive()) return false;
-  const on = rules.filter(ru => ru.on !== false);
-  if (!on.length) return false;
-  const hitSet = new Set(hits.map(h => h.rule.id));
-  return rulesMode === "any" ? on.some(ru => hitSet.has(ru.id))
-                             : on.every(ru => hitSet.has(ru.id));
-}
-
-function ruleDesc(ru){
-  return `${EN2FA[ru.en] || ru.en} — ${ru.mode === "chg" ? "٪تغییر نسبت به جلسهٔ قبل" : "مقدار"}` +
-         ` ${ru.op === "gt" ? "بیشتر از" : "کمتر از"} ${ru.value}`;
-}
-
+/* چیپ «⚡ شروط» نوار وضعیت — تعداد شروط فعال و سطرهای برقرار */
 function updateRulesChip(){
   const chip = document.getElementById("rules-chip");
-  const on = rules.filter(ru => ru.on !== false);
-  if (!on.length){ chip.hidden = true; chip.textContent = ""; return; }
-  const n = currentRows().filter(r => rowRuleHit(r, collectRuleHits(r))).length;
+  if (!DashPanels.rulesActive()){ chip.hidden = true; chip.textContent = ""; return; }
+  const n = currentRows().filter(r => DashPanels.rowHit(r)).length;
   chip.hidden = false;
-  chip.textContent = `⚡ شروط: ${on.length} فعال — ${n} سطر`;
+  chip.textContent = `⚡ شروط: ${fa(DashPanels.activeCount())} فعال — ${fa(n)} سطر`;
 }
-
-function ruleHitsHTML(ru){
-  const rows = currentRows().map(r => ({r, res: evalRule(r, ru)}))
-    .filter(x => x.res && x.res.hit);
-  if (!rows.length) return '<span style="color:var(--mut)">هیچ نمادی الان برقرار نیست</span>';
-  const names = rows.slice(0, 12).map(x => x.r.symbol).join("، ");
-  return `<b>${rows.length} نماد:</b> ${names}${rows.length > 12 ? " …" : ""}`;
-}
-
-function renderRulesList(){
-  const list = document.getElementById("rules-list");
-  if (!rules.length){
-    list.innerHTML = '<div class="hint" style="padding:20px">شرطی تعریف نشده — «➕ افزودن شرط» یا «شروط پیشنهادی» را بزنید. شرطِ برقرار روی سلول همان فیلد ریبون زرد ⚡ می‌گذارد.</div>';
-    updateRulesChip(); return;
-  }
-  list.innerHTML = rules.map((ru, i) => {
-    const fldOpts = RULE_FLD_GROUPS.map(g =>
-      `<optgroup label="${g.title}">` + g.cols.map(c =>
-        `<option value="${c.en}"${c.en === ru.en ? " selected" : ""}>${c.fa}</option>`
-      ).join("") + "</optgroup>").join("");
-    return `<div class="rule-row${ru.on === false ? " off" : ""}">
-      <input type="checkbox" class="rule-on" data-act="on" data-i="${i}"${ru.on === false ? "" : " checked"} title="فعال/غیرفعال">
-      <span class="src-chip">${i + 1}</span>
-      <select class="fld" data-act="en" data-i="${i}" title="نام فیلد">${fldOpts}</select>
-      <select data-act="mode" data-i="${i}" title="حالت قیاس">
-        <option value="val"${ru.mode === "val" ? " selected" : ""}>مقدار</option>
-        <option value="chg"${ru.mode === "chg" ? " selected" : ""}>٪ تغییر نسبت به جلسهٔ قبل</option>
-      </select>
-      <select data-act="op" data-i="${i}" title="قیاس">
-        <option value="gt"${ru.op === "gt" ? " selected" : ""}>بیشتر از</option>
-        <option value="lt"${ru.op === "lt" ? " selected" : ""}>کمتر از</option>
-      </select>
-      <input type="number" step="any" data-act="value" data-i="${i}" value="${ru.value ?? ""}" placeholder="مقدار" title="عدد آستانه">
-      <span class="rule-hits">${ruleHitsHTML(ru)}</span>
-      <button class="btn rule-del" data-act="del" data-i="${i}" title="حذف شرط">🗑</button>
-    </div>`;
-  }).join("");
-  list.querySelectorAll("[data-act]").forEach(el => {
-    const i = Number(el.dataset.i), act = el.dataset.act;
-    const apply = () => { save(RULES_LS, rules); renderRulesList(); renderBody(); };
-    if (act === "del") el.addEventListener("click", () => { rules.splice(i, 1); apply(); });
-    else if (act === "on") el.addEventListener("change", () => {
-      rules[i].on = el.checked; if (!el.checked) rules[i].on = false; apply(); });
-    else el.addEventListener("change", () => {
-      const v = el.value;
-      rules[i][act] = act === "value" ? Number(v) : v; apply();
-    });
-  });
-  updateRulesChip();
-}
-
 function refreshRuleMarks(){
   /* بعد از هر تازه‌سازی داده/فریم بازپخش — جدول و چیپ وضعیت */
-  if (document.getElementById("rules-view").hidden) renderBody();
-  else renderRulesList();
-  updateRulesChip();
+  renderBody(); updateRulesChip();
 }
-
-document.getElementById("btn-rules").addEventListener("click", () => {
-  const v = document.getElementById("rules-view");
-  v.hidden = !v.hidden;
-  if (!v.hidden) renderRulesList();
-});
-document.getElementById("rules-chip").addEventListener("click", () => {
-  document.getElementById("rules-view").hidden = false;
-  renderRulesList();
-});
-document.getElementById("rules-close").addEventListener("click", () => {
-  document.getElementById("rules-view").hidden = true; renderBody();
-});
-document.getElementById("rules-add").addEventListener("click", () => {
-  rules.push({id: Date.now() + Math.random(), en: "real_money_flow",
-              mode: "val", op: "gt", value: 0, on: true});
-  save(RULES_LS, rules); renderRulesList(); renderBody();
-});
-document.getElementById("rules-demo").addEventListener("click", () => {
-  /* پنج شرط نمونه روی فیلدهای پرکاربرد (درخواست کاربر) — قابل ویرایش/حذف */
-  const t = Date.now();
-  rules.push(
-    {id: t + 1, en: "real_money_flow",   mode: "val", op: "gt", value: 0,  on: true},
-    {id: t + 2, en: "buyer_power_count", mode: "val", op: "gt", value: 1,  on: true},
-    {id: t + 3, en: "buyer_power",       mode: "val", op: "gt", value: 1,  on: true},
-    {id: t + 4, en: "pct_last",          mode: "val", op: "gt", value: 3,  on: true},
-    {id: t + 5, en: "total_volume",      mode: "chg", op: "gt", value: 20, on: true});
-  save(RULES_LS, rules); renderRulesList(); renderBody();
-});
-document.getElementById("rules-clear").addEventListener("click", () => {
-  rules = []; save(RULES_LS, rules); renderRulesList(); renderBody();
-});
-document.getElementById("rules-mode").value = rulesMode;
-document.getElementById("rules-mode").addEventListener("change", e => {
-  rulesMode = e.target.value; save(RULES_MODE_LS, rulesMode);
-  renderRulesList(); renderBody();
-});
-if (new URLSearchParams(location.search).get("view") === "rules"){
-  document.getElementById("rules-view").hidden = false;
-  renderRulesList();
-}
+document.getElementById("btn-rules").addEventListener("click", () => DashPanels.open("rules"));
+document.getElementById("btn-presets").addEventListener("click", () => DashPanels.open("presets"));
+document.getElementById("btn-pf").addEventListener("click", () => DashPanels.open("pf"));
+document.getElementById("rules-chip").addEventListener("click", () => DashPanels.open("rules"));
+if (new URLSearchParams(location.search).get("view") === "rules") DashPanels.open("rules");
 
 function renderGroups(){
   const wrap = document.getElementById("group-rows");
@@ -1046,10 +965,12 @@ function syncGroupBoxes(){
 }
 
 function renderStatus(){
-  const total = SYMBOLS.length;
+  const pfw = pfWeightMap();
+  const total = pfw ? pfw.size : SYMBOLS.length;
   const shown = currentRows().length;
   document.getElementById("counter").textContent =
-    `${fa(shown)} نماد از ${fa(total)} نماد — بیلد ${BUILD}`;
+    (pfw ? `💼 پرتفوی: ${fa(shown)} نماد` : `${fa(shown)} نماد از ${fa(total)} نماد`)
+    + ` — بیلد ${BUILD}`;
   document.getElementById("src-info").textContent = dataInfo
     ? (dataInfo.live ? "منبع داده: لایو از data/raw/*.sqlite" : "منبع داده: portfoli_data.json")
       + ` — ${dataInfo.date || ""} | ${dataInfo.generated_at || ""}`
@@ -1290,6 +1211,23 @@ document.getElementById("rp-start").addEventListener("click", () => {
 });
 document.getElementById("rp-end").addEventListener("click", () => {
   stopPlay(); if (replay) applyFrame(replay.frames.length - 1);
+});
+/* گام ریبون بازپخش (درخواست کاربر) — یک «واحد حرکت» جلو/عقب؛ واحد = تعداد
+   فریم در هر گام (پیش‌فرض ۱) و در همین مرورگر ذخیره می‌شود */
+const rpStep = dir => {
+  if (!replay) return;
+  stopPlay();
+  const unit = Math.max(1, parseInt(document.getElementById("rp-unit").value, 10) || 1);
+  const k = Math.min(replay.frames.length - 1, Math.max(0, replay.idx + dir * unit));
+  applyFrame(k);
+};
+document.getElementById("rp-prev").addEventListener("click", () => rpStep(-1));
+document.getElementById("rp-next").addEventListener("click", () => rpStep(1));
+const rpUnitEl = document.getElementById("rp-unit");
+rpUnitEl.value = Math.max(1, parseInt(localStorage.getItem("pf_rstep_v1"), 10) || 1);
+rpUnitEl.addEventListener("change", () => {
+  const v = Math.max(1, parseInt(rpUnitEl.value, 10) || 1);
+  rpUnitEl.value = v; localStorage.setItem("pf_rstep_v1", v);
 });
 document.getElementById("rp-exit").addEventListener("click", exitReplay);
 // بازپخش جدول کامل — با تاریخِ فیلد نوار بالا (خالی = ابتدای جلسهٔ امروز)
