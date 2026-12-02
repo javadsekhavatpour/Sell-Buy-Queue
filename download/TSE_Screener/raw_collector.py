@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -263,6 +264,20 @@ def main():
 
     c = MarketDataCollector({})
     conns: dict = {}  # نام نماد → اتصال بانک خودش
+    # بدون --symbols/--symbol ← فهرست نمادها هر دوره از خودِ symbols.json —
+    # نماد تازهٔ پرتفوی که به symbols.json اضافه می‌شود، بدون ری‌استارت در
+    # دورهٔ بعدی جمع‌آوری می‌شود (چرخهٔ کاربر: چک داشبورد → افزودن → جمع‌آوری)
+    follow_config = not (args.symbols or args.symbol)
+    if follow_config:
+        names = list(load_symbols().keys())
+    # فایل PID — دکمهٔ «🔄 ریستارت Raw_collector» داشبورد پرتفوی فرایند را
+    # با همین PID پیدا کرده، می‌بندد و دوباره اجرا می‌کند
+    pidf: Path | None = ROOT / "data" / "raw_collector.pid"
+    try:
+        pidf.parent.mkdir(parents=True, exist_ok=True)
+        pidf.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pidf = None
 
     print("=" * 70)
     print("  جمع‌آوری خام چندنمادی — فقط دادهٔ دریافتی از لایو، بدون هیچ محاسبه")
@@ -284,6 +299,8 @@ def main():
             # تازه‌خوانی کانفیگ هر دوره — نمادهای افزوده‌شده بدون ری‌استارت فعال شوند
             syms = load_symbols()
             syms.update(overrides)
+            if follow_config:   # تازه‌خوانی فهرست — نماد افزوده‌شده فعال می‌شود
+                names = list(syms.keys())
             selected = [n for n in names if n in syms]
             missing = [n for n in names if n not in syms]
             if missing and missing != last_missing:
@@ -330,6 +347,11 @@ def main():
     finally:
         for conn in conns.values():
             conn.close()
+        if pidf:
+            try:
+                pidf.unlink(missing_ok=True)
+            except OSError:
+                pass
         print(f"  پایان: {n_ok} ردیف نوشته شد، {n_fail} دورهٔ بدون داده، {n_skip} ردِ خارج از تایم‌کاری")
 
 

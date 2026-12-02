@@ -21,6 +21,12 @@
 (function(){
 const LS_RULES  = "pf_rules_v1", LS_RMODE = "pf_rules_mode_v1",
       LS_PRESETS = "pf_user_presets_v1", LS_PF = "pf_portfolio_v1";
+/* کلید خاموش/روشن جمع‌آوری لحظه‌ای tradersarena در داشبورد پرتفوی — تصمیم
+   کاربر: «پروژه جمع‌آوری اطلاعات لحظه‌ای فعلاً متوقف می‌کنم … بانک‌های raw
+   فقط توسط raw_collector ساخته شود». با false، به‌جای دکمه‌های 💾/📡/⏪ فقط
+   «🔍 چک با Raw_collector» + «🔄 ریستارت Raw_collector» می‌ماند. سرور هم
+   هم‌زمان مسیرهای arena را با ARENA_COLLECT_ENABLED=False قفل می‌کند. */
+const PF_ARENA_COLLECT = false;
 const load = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
 const save = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ } };
 
@@ -302,16 +308,23 @@ function ensureView(){
     </div>
     <div id="dp-pf-list"></div>
     <div class="dp-row">
+      ${PF_ARENA_COLLECT ? `
       <button class="dp-btn primary" id="dp-pf-collect" title="برای همهٔ نمادهای پرتفوی، نمونه‌گیری لحظه‌ای از tradersarena.ir را روشن می‌کند — هر ~۳۰ ثانیه یک نمونهٔ کامل (قیمت‌ها، ۵ ردیف خرید/فروش، خریدار/فروشندهٔ حقیقی و حقوقی) در بانک خام همان نماد ثبت می‌شود؛ از همان لحظه بازپخش و جدولِ نمادهایی که جمع‌آور نداشتند (مثل فکور) هم کار می‌کند">💾 جمع‌آوری لحظه‌ای پرتفوی</button>
-      <button class="dp-btn" id="dp-pf-collect-stop" title="توقف همهٔ نمونه‌گیرهای روشن">⏹ توقف جمع‌آوری</button>
+      <button class="dp-btn" id="dp-pf-collect-stop" title="توقف همهٔ نمونه‌گیرهای روشن">⏹ توقف جمع‌آوری</button>`
+      : `
+      <button class="dp-btn primary" id="dp-raw-check" title="مقایسهٔ نمادهای پرتفوی با لیست جمع‌آوری raw_collector (config/symbols.json) — نماد غایب با کد نمادش به لیست اضافه می‌شود؛ raw_collector کانفیگ را هر دوره تازه می‌خواند و در دورهٔ بعدی (~۳۰ ثانیه) جمع‌آوری‌اش را شروع می‌کند — از این ساعت به بعد">🔍 چک با Raw_collector</button>
+      <button class="dp-btn" id="dp-raw-restart" title="فرایند raw_collector را با PID می‌بندد و دوباره مستقل اجرا می‌کند — برای وقتی که فرایند خاموش/خراب است؛ جمع‌آوری از همین ساعت و تاریخ به بعد شروع می‌شود (دقیقه‌های قبل بانک ندارند). لاگ فرایند: data/raw_collector.log">🔄 ریستارت Raw_collector</button>`}
     </div>
+    ${PF_ARENA_COLLECT ? `
     <div class="dp-row">
       <input type="password" id="dp-pf-cookie" placeholder="کوکی لاگین tradersarena (برای سابقهٔ دقیقه‌ای)" title="چطور؟ F12 ← تب Network ← یک درخواست به tradersarena.ir ← Request Headers ← مقدار کامل Cookie را کپی کنید. سشن عمومی است و نیازی به بازکردن صفحهٔ نماد خاص نیست؛ روی سرور در data/arena_cookie.txt ذخیره می‌شود" style="min-width:200px">
       <label class="dp-chip"><input type="number" id="dp-pf-hdays" value="3" min="1" max="20" style="width:52px"> روز گذشته</label>
       <button class="dp-btn" id="dp-pf-hist" title="برای هر نماد پرتفوی، تاریخچهٔ دقیقه‌ای روزهای گذشته را از tradersarena.ir می‌گیرد و سطرها را در بانک خام همان نماد می‌ریزد — بعد از آن بازپخش/سابقهٔ همان روزها کامل می‌شود">↩ پرکردن سابقهٔ دقیقه‌ای</button>
       <button class="dp-btn" id="dp-pf-today" title="بدون کوکی و بدون لاگین: از APIهای عمومی TSETMC، هر دقیقهٔ معاملهٔ امروز از ~۹ صبح تا الان (باز/بیشینه/کمینه/بسته/حجم تجمعی + دفتر ۵ ردیف خرید/فروش از BestLimits) را در بانک خام همان نماد می‌ریزد — برای نماد تازهٔ پرتفوی که جمع‌آورش دیر روشن شده">⏪ پرکردن از ابتدای روز</button>
-    </div>
-    <div class="dp-note" id="dp-pf-collect-status">با زدن «💾 جمع‌آوری لحظه‌ای پرتفوی»، برای هر نماد کد نماد (ins_code) از کش/پیکربندی/جستجوی TSETMC پیدا می‌شود؛ اگر پیدا نشد، آن را در فیلد «کد نماد» همان ردیف وارد کنید و دوباره بزنید. تا وقتی بازار بسته است اسنپ‌شات ثابت می‌ماند و فقط یک سطر ثبت می‌شود — در جلسهٔ معاملاتی زنده هر ~۳۰ ثانیه سطر جدید اضافه می‌شود. برای روزهای گذشته از «↩ پرکردن سابقهٔ دقیقه‌ای» با کوکی لاگین استفاده کنید.</div>
+    </div>` : ""}
+    <div class="dp-note" id="dp-pf-collect-status">${PF_ARENA_COLLECT
+      ? "با زدن «💾 جمع‌آوری لحظه‌ای پرتفوی»، برای هر نماد کد نماد (ins_code) از کش/پیکربندی/جستجوی TSETMC پیدا می‌شود؛ اگر پیدا نشد، آن را در فیلد «کد نماد» همان ردیف وارد کنید و دوباره بزنید. تا وقتی بازار بسته است اسنپ‌شات ثابت می‌ماند و فقط یک سطر ثبت می‌شود — در جلسهٔ معاملاتی زنده هر ~۳۰ ثانیه سطر جدید اضافه می‌شود. برای روزهای گذشته از «↩ پرکردن سابقهٔ دقیقه‌ای» با کوکی لاگین استفاده کنید."
+      : "بانک‌های raw فقط از raw_collector ساخته می‌شود — چک خودکار: هر نماد پرتفوی که در لیست جمع‌آوری نباشد خودکار به symbols.json اضافه می‌شود و raw_collector در دورهٔ بعدی جمعش می‌کند (بدون ری‌استارت). «🔄 ریستارت» فقط وقتی لازم است که فرایند خاموش/خراب است. نماد تازه فقط از «ساعت و تاریخِ اجرا» به بعد جمع می‌شود؛ سابقهٔ روزهای گذشته‌اش با همگام‌سازی روزانهٔ TSETMC در داشبورد سابقه پر می‌شود."}</div>
   </div>`;
   document.body.appendChild(viewEl);
   // تب‌ها
@@ -361,6 +374,7 @@ function ensureView(){
   /* جمع‌آوری لحظه‌ای tradersarena برای همهٔ نمادهای پرتفوی — درخواست کاربر:
      «یک دکمه ذخیره در هنگام ساخت پرتفوی» تا بانک خام از دادهٔ آنلاین پر شود */
   const pfStatus = () => viewEl.querySelector("#dp-pf-collect-status");
+  if (PF_ARENA_COLLECT){   /* جمع‌آوری لحظه‌ای tradersarena — با false کل این بلاک رد می‌شود */
   viewEl.querySelector("#dp-pf-collect").addEventListener("click", async () => {
     const st = pfStatus();
     const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
@@ -450,6 +464,13 @@ function ensureView(){
                   : "از کوکی کش‌شدهٔ سرور استفاده شد؛ اگر خطا گرفتید، کوکی تازه را در فیلد بالا بگذارید");
     st.innerHTML = lines.join("<br>");
   });
+  } else {
+  /* حالت جدید (تصمیم کاربر): بانک‌های raw فقط از raw_collector —
+     چک خودکار نمادهای پرتفوی با لیست جمع‌آوری + دکمهٔ ریستارت فرایند */
+  viewEl.querySelector("#dp-raw-check").addEventListener("click", pfRawCheck);
+  viewEl.querySelector("#dp-raw-restart").addEventListener("click", pfRawRestart);
+  setTimeout(pfRawCheck, 600);   // چک خودکار هنگام بازشدن داشبورد
+  }
   return viewEl;
 }
 /* خروجی اکسل «چه چیزی ذخیره شده» برای یک نماد — درخواست کاربر برای تست:
@@ -679,6 +700,7 @@ function savePreset(){
 let pfLiveTimer = null;
 const pfLiveState = {};
 async function pfLiveRefresh(){
+  if (!PF_ARENA_COLLECT) return;   // در حالت خاموش دکمه‌های 📡 در ردیف‌ها نیستند
   const list = (typeof viewEl !== "undefined" && viewEl)
     ? viewEl.querySelector("#dp-pf-list") : null;
   if (!list || !pf.items.length) return;
@@ -734,6 +756,41 @@ async function pfTodayOne(i){
   }catch(e){ st.textContent = `✗ ${nm}: ${e.message}`; }
 }
 
+/* چک/ریستارت raw_collector — حالت جدید داشبورد پرتفوی (تصمیم کاربر):
+   «اگر اسم نمادها در پرتفوی در لیست نمادهای در حال جمع‌آوری نیست به لیست
+   اضافه کن و دکمهٔ ریستارت Raw_collector فعال شود» */
+async function pfRawCheck(){
+  const st = viewEl.querySelector("#dp-pf-collect-status");
+  st.textContent = "در حال مقایسهٔ نمادهای پرتفوی با لیست جمع‌آوری raw_collector…";
+  try{
+    const j = await pfFetch("/api/raw_check");
+    if (j.error){ st.textContent = `✗ ${j.error}`; return; }
+    const out = [];
+    if (j.added && j.added.length)
+      out.push(`➕ به لیست جمع‌آوری اضافه شد: <b>${j.added.join("، ")}</b>`);
+    if (j.need_ins && j.need_ins.length)
+      out.push(`⚠ بدون کد نماد — در فیلد «کد نماد» همان ردیف بنویسید و دوباره «🔍 چک» را بزنید: <b>${j.need_ins.join("، ")}</b>`);
+    if (!j.added || !j.added.length)
+      out.push("✓ همهٔ نمادهای پرتفوی از قبل در لیست جمع‌آوری raw_collector هستند");
+    out.push(`لیست جمع‌آوری (${(j.raw_names || []).length} نماد): ${(j.raw_names || []).join("، ") || "خالی"}`);
+    out.push(j.raw_running
+      ? "▶ فرایند raw_collector روشن است — نمادهای تازه در دورهٔ بعدی (~۳۰ ثانیه) از همین ساعت جمع می‌شوند؛ ری‌استارت لازم نیست"
+      : "⏸ فرایند raw_collector روشن نیست — «🔄 ریستارت Raw_collector» را بزنید تا از همین ساعت جمع‌آوری شروع شود");
+    st.innerHTML = out.join("<br>");
+  }catch(e){ st.textContent = `✗ ${e.message}`; }
+}
+async function pfRawRestart(){
+  const st = viewEl.querySelector("#dp-pf-collect-status");
+  st.textContent = "در حال ری‌استارت raw_collector…";
+  try{
+    const j = await pfFetch("/api/raw_restart");
+    if (j.error){ st.textContent = `✗ ${j.error}`; return; }
+    st.innerHTML = `🔄 ری‌استارت شد — PID جدید: ${j.new_pid}، وضعیت: ${j.alive ? "روشن ✓" : "روشن نشد — لاگ را ببینید"}` +
+      `<br>${j.note || ""}<br>لاگ فرایند: ${j.log}`;
+    setTimeout(pfRawCheck, 1200);   // وضعیت تازه بعد از استارت
+  }catch(e){ st.textContent = `✗ ${e.message}`; }
+}
+
 /* ───────── تب پرتفوی ───────── */
 function renderPf(){
   const dl = (adapter.symbols ? adapter.symbols() : [])
@@ -753,8 +810,9 @@ function renderPf(){
       <input type="number" data-pf="weight" data-i="${i}" value="${it.weight ?? 0}"
              step="any" min="0" max="100" title="درصد وزنی سهم در پرتفوی">
       <span class="dp-chip">٪ وزن</span>
+      ${PF_ARENA_COLLECT ? `
       <button class="dp-btn" data-pf="live" data-i="${i}" title="جمع‌آوری لحظه‌ای">📡</button>
-      <button class="dp-btn" data-pf="today" data-i="${i}" title="پرکردن از ابتدای روز">⏪</button>
+      <button class="dp-btn" data-pf="today" data-i="${i}" title="پرکردن از ابتدای روز">⏪</button>` : ""}
       <button class="dp-btn" data-pf="xlsx" data-i="${i}" title="خروجی اکسل این نماد: سطرهای ذخیره‌شدهٔ بانک خام + اسنپ‌شات لحظه‌ای فعلی + پاسخ خام دقیقه‌ای tradersarena (histo-momentums) — برای دیدن اینکه چه چیزی ذخیره می‌شود؛ همین فایل را برای سازنده بفرستید تا نگاشت کامل شود">📊</button>
       <button class="dp-btn del" data-pf="del" data-i="${i}" title="حذف نماد">🗑</button>
     </div>`).join("")
@@ -776,9 +834,11 @@ function renderPf(){
       save(LS_PF, pf); renderPf(); notifyPf();
     });
   });
-  // وضعیت نمونه‌گیرها برای دکمه‌های 📡 — با تاخیر کوتاه تا رندرهای پشت‌سرهم اسپم نشود
-  clearTimeout(pfLiveTimer);
-  pfLiveTimer = setTimeout(pfLiveRefresh, 800);
+  // وضعیت نمونه‌گیرها برای دکمه‌های 📡 — فقط در حالت جمع‌آوری لحظه‌ای روشن
+  if (PF_ARENA_COLLECT){
+    clearTimeout(pfLiveTimer);
+    pfLiveTimer = setTimeout(pfLiveRefresh, 800);
+  }
 }
 const notifyPf = () => { save(LS_PF, pf); save("pf_ui_ts_v1", Date.now());
                          scheduleRemoteSave(); notify(); };

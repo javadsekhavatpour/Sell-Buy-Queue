@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 import threading
@@ -155,6 +156,154 @@ def _hms_of(h: int) -> str:
 # نمونه‌گیرهای زندهٔ tradersarena — {نماد: {running, samples, last, stop}}
 _ARENA_SAMPLERS: dict = {}
 
+# ── کلید خاموش/روشن جمع‌آوری لحظه‌ای tradersarena (تصمیم کاربر) ──
+# «پروژه جمع‌آوری اطلاعات لحظه‌ای در داشبورد پرتفوی فعلاً متوقف می‌کنم …
+#  بانک‌های raw فقط توسط raw_collector ساخته شود» — با False، مسیرهای
+# /api/arena_collect و /api/pf_backfill_today و /api/arena_history پیام
+# «خاموش» می‌دهند و autosync فقط سابقهٔ روزانهٔ TSETMC (history.sqlite) را
+# پر می‌کند، نه بانک‌های raw. برای بازگشت جمع‌آوری لحظه‌ای: True کنید.
+ARENA_COLLECT_ENABLED = False
+
+
+def _raw_collector_cfg(root: Path) -> tuple[dict, Path]:
+    """خواندن config/symbols.json — (دادهٔ کامل، مسیر فایل) برای چک/افزودن."""
+    f = root / "config" / "symbols.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")), f
+    except Exception:
+        return {"symbols": []}, f
+
+
+def _raw_check(root: Path) -> dict:
+    """چک سادهٔ داشبورد پرتفوی با raw_collector (تصمیم کاربر):
+    هر نماد پرتفوی که در symbols.json نیست (یا بی‌کد است) → همین‌جا با کد
+    نمادش اضافه می‌شود؛ raw_collector کانفیگ را هر دوره تازه می‌خواند و در
+    دورهٔ بعدی جمع‌آوری‌اش را شروع می‌کند — بدون ری‌استارت لازم. خروجی وضعیت
+    فرایند جمع‌آور هم می‌دهد (فایل PID از خودِ raw_collector)."""
+    cfg, cf = _raw_collector_cfg(root)
+    syms = cfg.get("symbols", [])
+    have = {_fa_norm(s.get("name") or ""): s for s in syms if s.get("name")}
+    added, need_ins, present = [], [], []
+    for it in _pf_items(root):
+        name = (it.get("name") or "").strip()
+        if not name:
+            continue
+        key = _fa_norm(name)
+        if key in have and (have[key].get("ins_code") or it.get("ins")):
+            if key in have and it.get("ins") and not have[key].get("ins_code"):
+                have[key]["ins_code"] = str(it["ins"])   # بی‌کد بود → کد پرتفوی
+                if name not in added:
+                    added.append(name)
+            else:
+                present.append(name)
+            continue
+        ins = (it.get("ins") or "").strip() or _arena_resolve_ins(root, name) or ""
+        if not ins:
+            need_ins.append(name)
+            continue
+        tmpl = next((s for s in syms if s.get("trading_hours")), {})
+        entry = {"name": name, "ticker": name, "ins_code": str(ins),
+                 "market_type": tmpl.get("market_type", "stock"),
+                 "market_label": tmpl.get("market_label", "سهام عادی"),
+                 "trading_hours": tmpl.get("trading_hours")
+                 or {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}}
+        syms.append(entry)
+        have[key] = entry
+        added.append(name)
+    if added:
+        try:
+            cfg["symbols"] = syms
+            cf.parent.mkdir(parents=True, exist_ok=True)
+            cf.write_text(json.dumps(cfg, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+        except Exception as e:
+            return {"ok": False, "error": f"نوشتن symbols.json نشد: {e}"}
+    return {"ok": True, "added": added, "present": present, "need_ins": need_ins,
+            "raw_names": [s.get("name") for s in syms if s.get("name")],
+            "raw_running": _raw_collector_pid(root) is not None,
+            "note": ("raw_collector کانفیگ را هر دوره تازه می‌خواند — نمادهای "
+                     "تازه در دورهٔ بعدی (~۳۰ ثانیه) جمع می‌شوند؛ ری‌استارت فقط "
+                     "اگر فرایند اصلاً روشن نیست یا وضعیتش خراب است لازم است")}
+
+
+def _raw_collector_pid(root: Path) -> int | None:
+    """PID فرایند raw_collector از فایل PID — اگر زنده بود، وگرنه None."""
+    try:
+        pid = int((root / "data" / "raw_collector.pid").read_text().strip())
+    except Exception:
+        return None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED
+            if h:
+                ctypes.windll.kernel32.CloseHandle(h)
+                return pid
+            return None
+        except Exception:
+            return None
+    try:
+        os.kill(pid, 0)   # زنده؟
+        return pid
+    except (ProcessLookupError, PermissionError, OSError):
+        return None
+
+
+def _raw_restart(root: Path) -> dict:
+    """بستن فرایند raw_collector با PID و اجرای دوبارهٔ مستقل (جدا از سرور).
+
+    خواست کاربر: «دکمهٔ ریستارت Raw_collector فعال شود برای جمع‌آوری از این
+    ساعت و تاریخ به بعد». لاگ فرایند جدید → data/raw_collector.log؛ فایل PID
+    را خودِ raw_collector می‌نویسد (اول اجرا) و هنگام پایان پاک می‌کند.
+    """
+    import subprocess
+    import time as _t
+    old = _raw_collector_pid(root)
+    killed = None
+    if old is not None:
+        try:
+            if sys.platform == "win32":
+                subprocess.run(["taskkill", "/F", "/PID", str(old)],
+                               capture_output=True, timeout=15)
+            else:
+                os.kill(old, 15)   # SIGTERM — خروج تمیز با finally خودش
+            killed = old
+            _t.sleep(1.5)
+        except Exception:
+            pass
+    else:
+        # بدون فایل PID — روی POSIX می‌شود با pkill پیدا کرد؛ روی ویندوز نه
+        if sys.platform != "win32":
+            try:
+                subprocess.run(["pkill", "-f", "raw_collector.py"],
+                               capture_output=True, timeout=15)
+                killed = -1   # با pkill — PID دقیق نامعلوم
+                _t.sleep(1.5)
+            except Exception:
+                pass
+    scr = root / "raw_collector.py"
+    if not scr.exists():
+        return {"ok": False, "killed": killed,
+                "error": f"raw_collector.py در ریشهٔ «{root}» نیست — اجرای دوباره ممکن نشد"}
+    logf = (root / "data" / "raw_collector.log").open("ab")
+    kw = {"cwd": str(root), "stdout": logf, "stderr": subprocess.STDOUT}
+    if sys.platform == "win32":
+        kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True   # مستقل از سرور — با بستن سرور نمی‌میرد
+    try:
+        pr = subprocess.Popen([sys.executable, str(scr)], **kw)
+    except Exception as e:
+        logf.close()
+        return {"ok": False, "killed": killed,
+                "error": f"اجرای دوبارهٔ raw_collector نشد: {e}"}
+    _t.sleep(1.5)
+    alive = _raw_collector_pid(root) is not None or pr.poll() is None
+    return {"ok": True, "killed": killed, "new_pid": pr.pid, "alive": alive,
+            "log": "data/raw_collector.log",
+            "note": "جمع‌آوری نمادهای symbols.json از همین ساعت به بعد — "
+                    "دقیقه‌های قبل از راه‌اندازی بانک ندارد"}
+
 
 def _ins_cache_put(cf: Path, cache: dict, name: str, ins: str) -> None:
     """ثبت کد نماد در کش data/ins_codes.json — دفعهٔ بعد بدون شبکه."""
@@ -249,6 +398,8 @@ def _pf_autosync(root: Path) -> dict:
                 except Exception as e:
                     log.append(f"✗ {name}: سابقه — {str(e)[:100]}")
                 st = _ARENA_SAMPLERS.get(name)
+                if not ARENA_COLLECT_ENABLED:
+                    continue   # بانک‌های raw فقط از raw_collector — تصمیم کاربر
                 if not (st and st.get("running") and not st.get("stop")):
                     threading.Thread(target=_arena_sampler,
                                      args=(root, name, str(ins), 30),
@@ -1178,7 +1329,25 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"dates": available_dates(self.root)},
                                        ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
+        elif path == "/api/raw_check":  # چک سادهٔ پرتفوی با لیست جمع‌آوری raw_collector
+            # تصمیم کاربر: اگر نماد پرتفوی در symbols.json نیست → اضافه کن؛
+            # raw_collector کانفیگ را هر دوره تازه می‌خواند و جمع می‌کند
+            self._send(200, json.dumps(
+                _raw_check(self.root), ensure_ascii=False).encode("utf-8"),
+                "application/json; charset=utf-8")
+        elif path == "/api/raw_restart":  # ریستارت فرایند raw_collector (PID → kill → spawn)
+            self._send(200, json.dumps(
+                _raw_restart(self.root), ensure_ascii=False).encode("utf-8"),
+                "application/json; charset=utf-8")
         elif path == "/api/arena_collect":  # نمونه‌گیری زندهٔ tradersarena → بانک خام
+            if not ARENA_COLLECT_ENABLED:
+                self._send(503, json.dumps({
+                    "error": "جمع‌آوری لحظه‌ای tradersarena فعلاً خاموش است — "
+                             "بانک‌های raw فقط از raw_collector ساخته می‌شوند "
+                             "(تصمیم کاربر: کلید ARENA_COLLECT_ENABLED)"},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
             p = urllib.parse.parse_qs(qs)
             name = (p.get("symbol", [""])[0] or "").strip()
             act = (p.get("action", ["start"])[0] or "start").lower()
@@ -1227,6 +1396,14 @@ class Handler(BaseHTTPRequestHandler):
                 "sampler": _ARENA_SAMPLERS.get(name)},
                 ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         elif path == "/api/pf_backfill_today":  # بانک خام از ابتدای روز — بدون کوکی
+            if not ARENA_COLLECT_ENABLED:
+                self._send(503, json.dumps({
+                    "error": "پرکردن بانک خام از ابتدای روز فعلاً خاموش است — "
+                             "بانک‌های raw فقط از raw_collector ساخته می‌شوند "
+                             "(تصمیم کاربر: کلید ARENA_COLLECT_ENABLED)"},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
             # خواست کاربر: نماد تازهٔ پرتفوی که جمع‌آور دیر روشن شده — دقیقه‌های
             # ~۹ صبح تا الان از APIهای عمومی TSETMC در بانک خامش می‌ریزد
             p = urllib.parse.parse_qs(qs)
@@ -1247,6 +1424,14 @@ class Handler(BaseHTTPRequestHandler):
                        json.dumps(res, ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
         elif path == "/api/arena_history":  # دقیقه‌های گذشته با کوکی لاگین → بانک خام
+            if not ARENA_COLLECT_ENABLED:
+                self._send(503, json.dumps({
+                    "error": "پرکردن سابقهٔ دقیقه‌ای فعلاً خاموش است — بانک‌های raw "
+                             "فقط از raw_collector ساخته می‌شوند "
+                             "(تصمیم کاربر: کلید ARENA_COLLECT_ENABLED)"},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
             p = urllib.parse.parse_qs(qs)
             name = (p.get("symbol", [""])[0] or "").strip()
             cookie_in = (p.get("cookie", [""])[0] or "").strip()
