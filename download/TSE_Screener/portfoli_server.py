@@ -139,6 +139,19 @@ _RAW_COLS = ("fetch_time", "fetch_hms", "date_jalali", "symbol", "ins_code",
              "buy_counti", "sell_counti", "buy_countn", "sell_countn",
              "plc", "plp", "pcc", "pcp")
 
+# جدول یکسان برای نمونه‌گیر لحظه‌ای و backfill ابتدای روز
+_RAW_DDL = ("CREATE TABLE IF NOT EXISTS raw_snapshots (id INTEGER PRIMARY KEY "
+            "AUTOINCREMENT, " + ", ".join(
+                f"{c} {'REAL' if c in ('plp', 'pcp') else 'TEXT' if c in (
+                    'fetch_time', 'fetch_hms', 'date_jalali', 'symbol', 'ins_code',
+                    'api_date', 'api_last_trade_time', 'api_symbol_status') else 'INTEGER'}"
+                for c in _RAW_COLS) + ")")
+
+
+def _hms_of(h: int) -> str:
+    """hEven عددی HHMMSS → «09:00:44»."""
+    return f"{h // 10000:02d}:{(h // 100) % 100:02d}:{h % 100:02d}"
+
 # نمونه‌گیرهای زندهٔ tradersarena — {نماد: {running, samples, last, stop}}
 _ARENA_SAMPLERS: dict = {}
 
@@ -360,12 +373,7 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
     db = root / "data" / "raw" / f"raw_{name}.sqlite"
     db.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(db), check_same_thread=False)
-    con.execute("CREATE TABLE IF NOT EXISTS raw_snapshots (id INTEGER PRIMARY KEY "
-                "AUTOINCREMENT, " + ", ".join(
-                    f"{c} {'REAL' if c in ('plp', 'pcp') else 'TEXT' if c in (
-                        'fetch_time', 'fetch_hms', 'date_jalali', 'symbol', 'ins_code',
-                        'api_date', 'api_last_trade_time', 'api_symbol_status') else 'INTEGER'}"
-                    for c in _RAW_COLS) + ")")
+    con.execute(_RAW_DDL)
     con.commit()
     st = _ARENA_SAMPLERS.setdefault(name, {"running": True, "samples": 0,
                                            "last": None, "stop": False})
@@ -398,6 +406,120 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
     finally:
         con.close()
         st["running"] = False
+
+
+def _pf_backfill_today(root: Path, name: str, ins_code: str) -> dict:
+    """پرکردن بانک خامِ نماد از ابتدای روز تا الان — بدون لاگین (خواست کاربر).
+
+    از دو API عمومی TSETMC (کشف‌شده از باندل SPA):
+      • Trade/GetTradeIntraDay/{ins} — هر دقیقهٔ معامله: باز/بیشینه/کمینه/بسته/حجم
+        (volume دقیقه‌ای است — جمعش ≈ حجم کل روز؛ اینجا تجمعی می‌شود مثل tvol)
+      • BestLimits/GetBestLimitsLastDayHistory/{ins} — دفتر سفارش‌ها با timestamp؛
+        نزدیک‌ترین snapshot قبل از هر دقیقه → ۵ ردیف خرید/فروش همان دقیقه
+    از اسنپ‌شات لحظه‌ای tradersarena هم فقط دیروز/وضعیت + حقیقی/حقوقی کل روز که
+    فقط روی آخرین سطر می‌نشیند (سری درست بماند). سطر تکراری (تاریخ+ساعت موجود
+    در بانک) رد می‌شود؛ سطرهای ناقص با منطق _merged_sample قابل استفاده‌اند.
+    """
+    import urllib.request as _ur
+
+    def tse(path: str):
+        req = _ur.Request(f"https://cdn.tsetmc.com{path}", headers={
+            "User-Agent": "Mozilla/5.0", "Referer": "https://old.tsetmc.com/",
+            "Accept": "application/json, text/plain, */*"})
+        with _ur.urlopen(req, timeout=25) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    try:
+        minutes = sorted((tse(f"/api/Trade/GetTradeIntraDay/{ins_code}")
+                          .get("tradeIntraDay") or []),
+                         key=lambda x: x.get("hEven") or 0)
+    except Exception as e:
+        return {"ok": False, "error": f"داخل‌روز TSETMC نیامد: {e}", "symbol": name}
+    if not minutes:
+        return {"ok": False, "error": "داخل‌روز خالی بود (بازار بسته؟)", "symbol": name}
+
+    book: dict[int, dict] = {}
+    try:   # دفتر سفارش‌ها — فقط snapshotهای پیش از نخستین دقیقهٔ معامله لازم‌اند
+        for it in (tse(f"/api/BestLimits/GetBestLimitsLastDayHistory/{ins_code}")
+                   .get("bestLimitsHistory") or []):
+            book.setdefault(int(it.get("hEven") or 0), {})[int(it.get("number") or 1)] = it
+        book_ts = sorted(book)
+    except Exception:
+        book, book_ts = {}, []
+
+    snap = exp._arena_row(str(ins_code), name) or {}
+    jal = snap.get("date_jalali") or _to_jalali_str(
+        *map(int, datetime.now().strftime("%Y-%m-%d").split("-")))
+
+    rows: list[dict] = []
+    cum_vol = cum_val = 0.0
+    pmax_r = pmin_r = None
+    pf_day = minutes[0].get("openPrice")
+    bi = -1   # اشاره‌گر دفتر سفارش‌ها
+    last_i = len(minutes) - 1
+    for i, m in enumerate(minutes):
+        h = int(m.get("hEven") or 0)
+        c, v = m.get("closePrice"), (m.get("volume") or 0)
+        cum_vol += v or 0
+        cum_val += (v or 0) * (c or 0)
+        if m.get("maxPrice") is not None:
+            pmax_r = m["maxPrice"] if pmax_r is None else max(pmax_r, m["maxPrice"])
+        if m.get("minPrice") is not None:
+            pmin_r = m["minPrice"] if pmin_r is None else min(pmin_r, m["minPrice"])
+        while bi + 1 < len(book_ts) and book_ts[bi + 1] <= h:
+            bi += 1
+        lv = book.get(book_ts[bi], {}) if bi >= 0 else {}
+        row = {cc: None for cc in _RAW_COLS}
+        row.update({
+            "fetch_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "fetch_hms": _hms_of(h), "date_jalali": jal,
+            "symbol": name, "ins_code": str(ins_code),
+            "api_symbol_status": snap.get("api_symbol_status"),
+            "pl": c, "pc": c, "pf": pf_day, "py": snap.get("py"),
+            "pmax": pmax_r, "pmin": pmin_r,
+            "tvol": int(cum_vol), "tval": int(cum_val),
+        })
+        if i == last_i:   # حقیقی/حقوقی و تعداد معاملات کل روز — فقط آخرین دقیقه
+            row.update({"tno": snap.get("tno"),
+                        "buy_i_volume": snap.get("buy_i_volume"),
+                        "sell_i_volume": snap.get("sell_i_volume"),
+                        "buy_counti": snap.get("buy_counti"),
+                        "sell_counti": snap.get("sell_counti"),
+                        "buy_n_volume": snap.get("buy_n_volume"),
+                        "sell_n_volume": snap.get("sell_n_volume"),
+                        "buy_countn": snap.get("buy_countn"),
+                        "sell_countn": snap.get("sell_countn")})
+        for n, it in lv.items():
+            row[f"pd{n}"] = it.get("pMeDem")
+            row[f"qd{n}"] = it.get("qTitMeDem")
+            row[f"zd{n}"] = it.get("zOrdMeDem")
+            row[f"po{n}"] = it.get("pMeOf")
+            row[f"qo{n}"] = it.get("qTitMeOf")
+            row[f"zo{n}"] = it.get("zOrdMeOf")
+        rows.append(row)
+
+    db = root / "data" / "raw" / f"raw_{name}.sqlite"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(db), timeout=15)
+    con.execute(_RAW_DDL)
+    have = {r[0] for r in con.execute(
+        "SELECT fetch_hms FROM raw_snapshots WHERE date_jalali = ?", (jal,))}
+    added = skipped = 0
+    for row in rows:
+        if row["fetch_hms"] in have:
+            skipped += 1
+            continue
+        qs = ",".join("?" * len(_RAW_COLS))
+        con.execute(f"INSERT INTO raw_snapshots ({','.join(_RAW_COLS)}) "
+                    f"VALUES ({qs})", [row.get(cc) for cc in _RAW_COLS])
+        added += 1
+    con.commit()
+    con.close()
+    return {"ok": True, "symbol": name, "date_jalali": jal, "added": added,
+            "skipped": skipped, "minutes": len(minutes),
+            "from_hms": _hms_of(int(minutes[0].get("hEven") or 0)),
+            "to_hms": _hms_of(int(minutes[-1].get("hEven") or 0)),
+            "book_snaps": len(book_ts)}
 
 
 def _arena_cookie(root: Path, explicit: str = "") -> str:
@@ -580,12 +702,7 @@ def _arena_backfill(root: Path, name: str, ins_code: str, cookie: str,
     db = root / "data" / "raw" / f"raw_{name}.sqlite"
     db.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(db), check_same_thread=False)
-    con.execute("CREATE TABLE IF NOT EXISTS raw_snapshots (id INTEGER PRIMARY KEY "
-                "AUTOINCREMENT, " + ", ".join(
-                    f"{c} {'REAL' if c in ('plp', 'pcp') else 'TEXT' if c in (
-                        'fetch_time', 'fetch_hms', 'date_jalali', 'symbol', 'ins_code',
-                        'api_date', 'api_last_trade_time', 'api_symbol_status') else 'INTEGER'}"
-                    for c in _RAW_COLS) + ")")
+    con.execute(_RAW_DDL)
     con.execute("CREATE TABLE IF NOT EXISTS arena_momentum_raw "
                 "(ins_code TEXT, date_greg TEXT, payload TEXT, fetched_at TEXT, "
                 "UNIQUE(ins_code, date_greg))")
@@ -1064,6 +1181,25 @@ class Handler(BaseHTTPRequestHandler):
                         "بازپخش و جدول لایو همین نماد از فریم بعد از همین بانک می‌خوانند.",
                 "sampler": _ARENA_SAMPLERS.get(name)},
                 ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        elif path == "/api/pf_backfill_today":  # بانک خام از ابتدای روز — بدون کوکی
+            # خواست کاربر: نماد تازهٔ پرتفوی که جمع‌آور دیر روشن شده — دقیقه‌های
+            # ~۹ صبح تا الان از APIهای عمومی TSETMC در بانک خامش می‌ریزد
+            p = urllib.parse.parse_qs(qs)
+            name = (p.get("symbol", [""])[0] or "").strip()
+            ins = (p.get("ins", [""])[0] or "").strip() or \
+                _arena_resolve_ins(self.root, name) or ""
+            if not name or not ins:
+                self._send(404, json.dumps({
+                    "error": "کد نماد (ins_code) پیدا نشد — در پنل پرتفوی، فیلد "
+                             "«کد نماد» را برای «" + (name or "?") + "» پر کنید",
+                    "symbol": name},
+                    ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8")
+                return
+            res = _pf_backfill_today(self.root, name, str(ins))
+            self._send(200 if res.get("ok") else 502,
+                       json.dumps(res, ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8")
         elif path == "/api/arena_history":  # دقیقه‌های گذشته با کوکی لاگین → بانک خام
             p = urllib.parse.parse_qs(qs)
             name = (p.get("symbol", [""])[0] or "").strip()

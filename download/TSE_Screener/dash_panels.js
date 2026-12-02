@@ -280,6 +280,7 @@ function ensureView(){
       <input type="password" id="dp-pf-cookie" placeholder="کوکی لاگین tradersarena (برای سابقهٔ دقیقه‌ای)" title="چطور؟ F12 ← تب Network ← یک درخواست به tradersarena.ir ← Request Headers ← مقدار کامل Cookie را کپی کنید. سشن عمومی است و نیازی به بازکردن صفحهٔ نماد خاص نیست؛ روی سرور در data/arena_cookie.txt ذخیره می‌شود" style="min-width:200px">
       <label class="dp-chip"><input type="number" id="dp-pf-hdays" value="3" min="1" max="20" style="width:52px"> روز گذشته</label>
       <button class="dp-btn" id="dp-pf-hist" title="برای هر نماد پرتفوی، تاریخچهٔ دقیقه‌ای روزهای گذشته را از tradersarena.ir می‌گیرد و سطرها را در بانک خام همان نماد می‌ریزد — بعد از آن بازپخش/سابقهٔ همان روزها کامل می‌شود">↩ پرکردن سابقهٔ دقیقه‌ای</button>
+      <button class="dp-btn" id="dp-pf-today" title="بدون کوکی و بدون لاگین: از APIهای عمومی TSETMC، هر دقیقهٔ معاملهٔ امروز از ~۹ صبح تا الان (باز/بیشینه/کمینه/بسته/حجم تجمعی + دفتر ۵ ردیف خرید/فروش از BestLimits) را در بانک خام همان نماد می‌ریزد — برای نماد تازهٔ پرتفوی که جمع‌آورش دیر روشن شده">⏪ پرکردن از ابتدای روز</button>
     </div>
     <div class="dp-note" id="dp-pf-collect-status">با زدن «💾 جمع‌آوری لحظه‌ای پرتفوی»، برای هر نماد کد نماد (ins_code) از کش/پیکربندی/جستجوی TSETMC پیدا می‌شود؛ اگر پیدا نشد، آن را در فیلد «کد نماد» همان ردیف وارد کنید و دوباره بزنید. تا وقتی بازار بسته است اسنپ‌شات ثابت می‌ماند و فقط یک سطر ثبت می‌شود — در جلسهٔ معاملاتی زنده هر ~۳۰ ثانیه سطر جدید اضافه می‌شود. برای روزهای گذشته از «↩ پرکردن سابقهٔ دقیقه‌ای» با کوکی لاگین استفاده کنید.</div>
   </div>`;
@@ -368,6 +369,30 @@ function ensureView(){
                     {cache: "no-store"});
         out.push(`⏹ ${nm}: متوقف شد`);
       }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست`); }
+    }
+    st.innerHTML = out.join("<br>");
+  });
+  /* پرکردن بانک خام از ابتدای روز با APIهای عمومی TSETMC (بدون کوکی) —
+     خواست کاربر برای نماد تازهٔ پرتفوی که از ساعت ۹ جمع نشده */
+  viewEl.querySelector("#dp-pf-today").addEventListener("click", async () => {
+    const st = pfStatus();
+    const base = apiBaseNow();
+    if (base === null || base === undefined) return;
+    const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
+    if (!names.length){ st.textContent = "اول نمادهای پرتفوی را وارد کنید"; return; }
+    st.innerHTML = "در حال پرکردن بانک خام از ابتدای روز (APIهای عمومی TSETMC)…";
+    const out = [];
+    for (const nm of names){
+      const it = pf.items.find(i => (i.name || "").trim() === nm) || {};
+      try{
+        const q = "symbol=" + encodeURIComponent(nm) +
+                  (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "");
+        const r = await fetch(base + "/api/pf_backfill_today?" + q, {cache: "no-store"});
+        const j = await r.json();
+        if (j.error) out.push(`✗ ${nm}: ${j.error}`);
+        else out.push(`✓ ${nm}: ${j.added} دقیقهٔ جدید (${j.date_jalali}) از ${j.from_hms} ` +
+                      `تا ${j.to_hms} — ${j.skipped} تکراری رد شد؛ بانک خام از فریم بعد در بازپخش/لایو`);
+      }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست — portfoli_server.py را بالا بیاورید`); }
     }
     st.innerHTML = out.join("<br>");
   });
