@@ -408,7 +408,7 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
         st["running"] = False
 
 
-def _pf_backfill_today(root: Path, name: str, ins_code: str) -> dict:
+def _pf_backfill_today(root: Path, name: str, ins_code: str, force: bool = False) -> dict:
     """پرکردن بانک خامِ نماد از ابتدای روز تا الان — بدون لاگین (خواست کاربر).
 
     از دو API عمومی TSETMC (کشف‌شده از باندل SPA):
@@ -419,6 +419,11 @@ def _pf_backfill_today(root: Path, name: str, ins_code: str) -> dict:
     از اسنپ‌شات لحظه‌ای tradersarena هم فقط دیروز/وضعیت + حقیقی/حقوقی کل روز که
     فقط روی آخرین سطر می‌نشیند (سری درست بماند). سطر تکراری (تاریخ+ساعت موجود
     در بانک) رد می‌شود؛ سطرهای ناقص با منطق _merged_sample قابل استفاده‌اند.
+
+    force=False (دکمهٔ گروهی «⏪ پرکردن از ابتدای روز»): نمادهایی که نمونه‌گیر
+    روشن دارند یا بانک امروزشان سطر دارد رد می‌شوند — فقط نمادهای فاقد دادهٔ
+    امروز پر می‌شوند (خواست کاربر). force=True (دکمهٔ ⏪ تکی جلوی ردیف): بدون
+    skip — برای پرکردن دستی همان نماد.
     """
     import urllib.request as _ur
 
@@ -438,6 +443,26 @@ def _pf_backfill_today(root: Path, name: str, ins_code: str) -> dict:
     if not minutes:
         return {"ok": False, "error": "داخل‌روز خالی بود (بازار بسته؟)", "symbol": name}
 
+    # دیروز/وضعیت + تاریخ جلسه — قبل از واکشی سنگین دفتر سفارش‌ها تا skip ارزان بماند
+    snap = exp._arena_row(str(ins_code), name) or {}
+    jal = snap.get("date_jalali") or _to_jalali_str(
+        *map(int, datetime.now().strftime("%Y-%m-%d").split("-")))
+    if not force:
+        if _ARENA_SAMPLERS.get(name, {}).get("running"):
+            return {"ok": True, "skip": True, "symbol": name, "date_jalali": jal,
+                    "reason": "نمونه‌گیر لحظه‌ای این نماد روشن است — دادهٔ امروزش خودش جمع می‌شود"}
+        try:
+            con0 = sqlite3.connect(str(root / "data" / "raw" / f"raw_{name}.sqlite"),
+                                   timeout=10)
+            n0 = con0.execute("SELECT COUNT(*) FROM raw_snapshots "
+                              "WHERE date_jalali = ?", (jal,)).fetchone()[0]
+            con0.close()
+            if n0:
+                return {"ok": True, "skip": True, "symbol": name, "date_jalali": jal,
+                        "reason": f"بانک خام امروزش {n0} سطر دارد"}
+        except sqlite3.Error:
+            pass   # بانک هنوز ساخته نشده — پر می‌کنیم
+
     book: dict[int, dict] = {}
     try:   # دفتر سفارش‌ها — فقط snapshotهای پیش از نخستین دقیقهٔ معامله لازم‌اند
         for it in (tse(f"/api/BestLimits/GetBestLimitsLastDayHistory/{ins_code}")
@@ -446,10 +471,6 @@ def _pf_backfill_today(root: Path, name: str, ins_code: str) -> dict:
         book_ts = sorted(book)
     except Exception:
         book, book_ts = {}, []
-
-    snap = exp._arena_row(str(ins_code), name) or {}
-    jal = snap.get("date_jalali") or _to_jalali_str(
-        *map(int, datetime.now().strftime("%Y-%m-%d").split("-")))
 
     rows: list[dict] = []
     cum_vol = cum_val = 0.0
@@ -1188,6 +1209,7 @@ class Handler(BaseHTTPRequestHandler):
             name = (p.get("symbol", [""])[0] or "").strip()
             ins = (p.get("ins", [""])[0] or "").strip() or \
                 _arena_resolve_ins(self.root, name) or ""
+            force = (p.get("force", ["0"])[0] or "0") == "1"
             if not name or not ins:
                 self._send(404, json.dumps({
                     "error": "کد نماد (ins_code) پیدا نشد — در پنل پرتفوی، فیلد "
@@ -1196,7 +1218,7 @@ class Handler(BaseHTTPRequestHandler):
                     ensure_ascii=False).encode("utf-8"),
                     "application/json; charset=utf-8")
                 return
-            res = _pf_backfill_today(self.root, name, str(ins))
+            res = _pf_backfill_today(self.root, name, str(ins), force=force)
             self._send(200 if res.get("ok") else 502,
                        json.dumps(res, ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")

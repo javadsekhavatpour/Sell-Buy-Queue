@@ -51,6 +51,35 @@ let apiBase, remoteTimer = null;
    صفحه بدون سرور (فایل خالی) — همگام‌سازی غیرفعال */
 const apiBaseNow = () => typeof apiBase === "function" ? apiBase() : apiBase;
 const syncOn = () => { const b = apiBaseNow(); return b !== null && b !== undefined; };
+/* فراخوانی تاب‌آور API پرتفوی — درخواست کاربر بعد از خطای «سرور در دسترس نیست»
+   با سرورِ روشن: اگر صفحه از مبدأ دیگری باز شده باشد (سرور جمع‌آور دیگر یا
+   file://)، اول همان‌مبدأ امتحان می‌شود، بعد 8017/127.0.0.1 — مبدأ درست کش
+   می‌شود و پیام خطا هم دقیق می‌گوید چه چیزی پاسخ نداد */
+let pfBaseOk = null;
+async function pfFetch(urlPath, opts){
+  const tries = [];
+  const b = pfBaseOk !== null ? pfBaseOk : apiBaseNow();
+  if (b !== null && b !== undefined) tries.push(b);
+  for (const c of ["", "http://localhost:8017", "http://127.0.0.1:8017"])
+    if (!tries.includes(c)) tries.push(c);
+  let lastErr = "";
+  for (const base of tries){
+    try{
+      const r = await fetch(base + urlPath, Object.assign({cache: "no-store"}, opts || {}));
+      let j;
+      try{ j = await r.json(); }
+      catch(_){
+        lastErr = `پاسخ غیرJSON از «${base || "همان‌مبدأ"}» — آن پورت سرور دیگری است یا portfoli_server قدیمی هنوز روشن است؛ فرایند قدیمی را کامل ببندید و دوباره اجرا کنید`;
+        continue;
+      }
+      pfBaseOk = base;
+      return j;
+    }catch(e){
+      lastErr = `اتصال به «${base || "همان‌مبدأ"}» ممکن نشد`;
+    }
+  }
+  throw new Error(lastErr || "هیچ سروری پاسخ نداد");
+}
 function pushRemote(){
   if (!syncOn()) return;
   try{
@@ -334,11 +363,6 @@ function ensureView(){
   const pfStatus = () => viewEl.querySelector("#dp-pf-collect-status");
   viewEl.querySelector("#dp-pf-collect").addEventListener("click", async () => {
     const st = pfStatus();
-    const base = apiBaseNow();
-    if (base === null || base === undefined){
-      st.textContent = "این صفحه بدون سرور باز شده (فایل خالی) — نمونه‌گیری از مرورگر ممکن نیست؛ سرور را با portfoli_server.py بالا بیاورید";
-      return;
-    }
     const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
     if (!names.length){ st.textContent = "اول نمادهای پرتفوی را وارد کنید"; return; }
     st.innerHTML = "در حال شروع نمونه‌گیری…";
@@ -348,51 +372,47 @@ function ensureView(){
       try{
         const q = "symbol=" + encodeURIComponent(nm) +
                   (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "");
-        const r = await fetch(base + "/api/arena_collect?" + q, {cache: "no-store"});
-        const j = await r.json();
+        const j = await pfFetch("/api/arena_collect?" + q);
         if (j.error) out.push(`✗ ${nm}: ${j.error}`);
         else if (j.already) out.push(`↻ ${nm}: در حال نمونه‌گیری — ${(j.sampler || {}).samples || 0} نمونه، آخرین: ${(j.sampler || {}).last || "—"}`);
         else out.push(`✓ ${nm}: شروع شد (کد ${j.ins_code}) — هر ~۳۰ ثانیه یک نمونهٔ کامل به بانک خامش اضافه می‌شود`);
-      }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست — portfoli_server.py را بالا بیاورید`); }
+      }catch(e){ out.push(`✗ ${nm}: ${e.message}`); }
     }
     st.innerHTML = out.join("<br>");
   });
   viewEl.querySelector("#dp-pf-collect-stop").addEventListener("click", async () => {
     const st = pfStatus();
-    const base = apiBaseNow();
-    if (base === null || base === undefined) return;
     const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
     const out = [];
     for (const nm of names){
       try{
-        await fetch(base + "/api/arena_collect?symbol=" + encodeURIComponent(nm) + "&action=stop",
-                    {cache: "no-store"});
+        await pfFetch("/api/arena_collect?symbol=" + encodeURIComponent(nm) + "&action=stop");
         out.push(`⏹ ${nm}: متوقف شد`);
-      }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست`); }
+      }catch(e){ out.push(`✗ ${nm}: ${e.message}`); }
     }
     st.innerHTML = out.join("<br>");
+    pfLiveRefresh();
   });
   /* پرکردن بانک خام از ابتدای روز با APIهای عمومی TSETMC (بدون کوکی) —
-     خواست کاربر برای نماد تازهٔ پرتفوی که از ساعت ۹ جمع نشده */
+     خواست کاربر: فقط نمادهایی که دادهٔ امروز ندارند؛ جمع‌آور روشن یا بانکِ
+     پرِ امروز رد می‌شود، بقیه پر می‌شوند */
   viewEl.querySelector("#dp-pf-today").addEventListener("click", async () => {
     const st = pfStatus();
-    const base = apiBaseNow();
-    if (base === null || base === undefined) return;
     const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
     if (!names.length){ st.textContent = "اول نمادهای پرتفوی را وارد کنید"; return; }
-    st.innerHTML = "در حال پرکردن بانک خام از ابتدای روز (APIهای عمومی TSETMC)…";
+    st.innerHTML = "در حال بررسی نمادهای فاقد دادهٔ امروز…";
     const out = [];
     for (const nm of names){
       const it = pf.items.find(i => (i.name || "").trim() === nm) || {};
       try{
         const q = "symbol=" + encodeURIComponent(nm) +
                   (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "");
-        const r = await fetch(base + "/api/pf_backfill_today?" + q, {cache: "no-store"});
-        const j = await r.json();
+        const j = await pfFetch("/api/pf_backfill_today?" + q);
         if (j.error) out.push(`✗ ${nm}: ${j.error}`);
+        else if (j.skip) out.push(`↪ ${nm}: از قبل دارد — ${j.reason || "بانک امروزش پر است یا جمع‌آورش روشن است"}`);
         else out.push(`✓ ${nm}: ${j.added} دقیقهٔ جدید (${j.date_jalali}) از ${j.from_hms} ` +
                       `تا ${j.to_hms} — ${j.skipped} تکراری رد شد؛ بانک خام از فریم بعد در بازپخش/لایو`);
-      }catch(e){ out.push(`✗ ${nm}: سرور در دسترس نیست — portfoli_server.py را بالا بیاورید`); }
+      }catch(e){ out.push(`✗ ${nm}: ${e.message}`); }
     }
     st.innerHTML = out.join("<br>");
   });
@@ -400,11 +420,6 @@ function ensureView(){
      سایت tradersarena دارم … با Inscode و تاریخ روز در همان آدرس» */
   viewEl.querySelector("#dp-pf-hist").addEventListener("click", async () => {
     const st = pfStatus();
-    const base = apiBaseNow();
-    if (base === null || base === undefined){
-      st.textContent = "این صفحه بدون سرور باز شده — دریافت سابقه از مرورگر ممکن نیست؛ سرور را با portfoli_server.py بالا بیاورید";
-      return;
-    }
     const ck = viewEl.querySelector("#dp-pf-cookie").value.trim();
     const days = Math.min(Math.max(parseInt(viewEl.querySelector("#dp-pf-hdays").value, 10) || 3, 1), 20);
     const items = pf.items.map(i => ({name: (i.name || "").trim(), ins: (i.ins || "").trim()}))
@@ -419,8 +434,7 @@ function ensureView(){
                   (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "") +
                   "&days=" + days +
                   (ck ? "&cookie=" + encodeURIComponent(ck) : "");
-        const r = await fetch(base + "/api/arena_history?" + q, {cache: "no-store"});
-        const j = await r.json();
+        const j = await pfFetch("/api/arena_history?" + q);
         if (j.error){ lines.push(`✗ ${it.name}: ${j.error}`); continue; }
         lines.push(`✓ ${it.name}: ` + (j.days || [])
           .map(d => `${d.date}: +${d.inserted} (${d.status}${d.note ? " — " + d.note : ""})`)
@@ -430,7 +444,7 @@ function ensureView(){
           keysShown = true;
           lines.push(`<span style="direction:ltr;display:inline-block;text-align:left;font-size:11px;max-width:100%;overflow-wrap:anywhere">ستون‌های پاسخ tradersarena: ${j.keys_sample.join(", ")}</span>`);
         }
-      }catch(e){ lines.push(`✗ ${it.name}: سرور در دسترس نیست`); }
+      }catch(e){ lines.push(`✗ ${it.name}: ${e.message}`); }
     }
     lines.push(ck ? "کوکی روی سرور ذخیره شد (data/arena_cookie.txt) — از دفعهٔ بعد لازم نیست دوباره بدهید"
                   : "از کوکی کش‌شدهٔ سرور استفاده شد؛ اگر خطا گرفتید، کوکی تازه را در فیلد بالا بگذارید");
@@ -659,6 +673,67 @@ function savePreset(){
   if (apply.length && adapter.applyCols) adapter.applyCols(apply);
 }
 
+/* ───────── جمع‌آوری و پرکردن تکی هر ردیف پرتفوی ─────────
+   خواست کاربر: «دکمه جمع آوری اطلاعات لحظه ایی جلوی نماد هم باشد
+   درصورتیکه دستی نیاز بود» — 📡 شروع/توقف تکی، ⏪ پرکردن از ابتدای روز */
+let pfLiveTimer = null;
+const pfLiveState = {};
+async function pfLiveRefresh(){
+  const list = (typeof viewEl !== "undefined" && viewEl)
+    ? viewEl.querySelector("#dp-pf-list") : null;
+  if (!list || !pf.items.length) return;
+  const names = [...new Set(pf.items.map(i => (i.name || "").trim()))].filter(Boolean);
+  for (const nm of names){
+    try{
+      const j = await pfFetch("/api/arena_collect?symbol=" + encodeURIComponent(nm) + "&action=status");
+      pfLiveState[nm] = !!((j.sampler || {}).running);
+    }catch(e){ /* بی‌سرور — دکمه‌ها پیش‌فرض می‌مانند */ }
+  }
+  list.querySelectorAll('[data-pf="live"]').forEach(el => {
+    const it = pf.items[Number(el.dataset.i)] || {};
+    const run = !!pfLiveState[(it.name || "").trim()];
+    el.textContent = run ? "⏹" : "📡";
+    el.title = run
+      ? `جمع‌آوری لحظه‌ای «${it.name}» روشن است — کلیک: توقف`
+      : `شروع جمع‌آوری لحظه‌ای «${it.name}» — هر ~۳۰ ثانیه یک نمونهٔ کامل در بانک خامش`;
+  });
+}
+async function pfLiveToggle(i){
+  const st = viewEl.querySelector("#dp-pf-collect-status");
+  const it = pf.items[i] || {};
+  const nm = (it.name || "").trim();
+  if (!nm){ st.textContent = "اول نام نماد را در ردیف بنویسید"; return; }
+  try{
+    if (pfLiveState[nm]){
+      const j = await pfFetch("/api/arena_collect?symbol=" + encodeURIComponent(nm) + "&action=stop");
+      st.textContent = j.ok ? `⏹ ${nm}: متوقف شد` : `✗ ${nm}: ${j.error || "توقف ناموفق"}`;
+    }else{
+      const q = "symbol=" + encodeURIComponent(nm) +
+                (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "");
+      const j = await pfFetch("/api/arena_collect?" + q);
+      if (j.error) st.textContent = `✗ ${nm}: ${j.error}`;
+      else if (j.already) st.textContent = `↻ ${nm}: از قبل روشن بود — ${(j.sampler || {}).samples || 0} نمونه`;
+      else st.textContent = `✓ ${nm}: جمع‌آوری لحظه‌ای شروع شد (کد ${j.ins_code}) — هر ~۳۰ ثانیه یک نمونهٔ کامل`;
+    }
+  }catch(e){ st.textContent = `✗ ${nm}: ${e.message}`; }
+  pfLiveRefresh();
+}
+async function pfTodayOne(i){
+  const st = viewEl.querySelector("#dp-pf-collect-status");
+  const it = pf.items[i] || {};
+  const nm = (it.name || "").trim();
+  if (!nm){ st.textContent = "اول نام نماد را در ردیف بنویسید"; return; }
+  st.textContent = `⏪ ${nm}: در حال پرکردن بانک خام از ابتدای روز…`;
+  try{
+    const q = "symbol=" + encodeURIComponent(nm) +
+              (it.ins ? "&ins=" + encodeURIComponent(it.ins) : "") + "&force=1";
+    const j = await pfFetch("/api/pf_backfill_today?" + q);
+    st.textContent = (j.error)
+      ? `✗ ${nm}: ${j.error}`
+      : `✓ ${nm}: ${j.added} دقیقهٔ جدید (${j.date_jalali}) از ${j.from_hms} تا ${j.to_hms} — ${j.skipped} تکراری رد شد؛ از فریم بعد در بازپخش/لایو`;
+  }catch(e){ st.textContent = `✗ ${nm}: ${e.message}`; }
+}
+
 /* ───────── تب پرتفوی ───────── */
 function renderPf(){
   const dl = (adapter.symbols ? adapter.symbols() : [])
@@ -678,6 +753,8 @@ function renderPf(){
       <input type="number" data-pf="weight" data-i="${i}" value="${it.weight ?? 0}"
              step="any" min="0" max="100" title="درصد وزنی سهم در پرتفوی">
       <span class="dp-chip">٪ وزن</span>
+      <button class="dp-btn" data-pf="live" data-i="${i}" title="جمع‌آوری لحظه‌ای">📡</button>
+      <button class="dp-btn" data-pf="today" data-i="${i}" title="پرکردن از ابتدای روز">⏪</button>
       <button class="dp-btn" data-pf="xlsx" data-i="${i}" title="خروجی اکسل این نماد: سطرهای ذخیره‌شدهٔ بانک خام + اسنپ‌شات لحظه‌ای فعلی + پاسخ خام دقیقه‌ای tradersarena (histo-momentums) — برای دیدن اینکه چه چیزی ذخیره می‌شود؛ همین فایل را برای سازنده بفرستید تا نگاشت کامل شود">📊</button>
       <button class="dp-btn del" data-pf="del" data-i="${i}" title="حذف نماد">🗑</button>
     </div>`).join("")
@@ -690,6 +767,8 @@ function renderPf(){
     if (el.dataset.pf === "del") el.addEventListener("click", () => {
       pf.items.splice(i, 1); save(LS_PF, pf); renderPf(); notifyPf();
     });
+    else if (el.dataset.pf === "live") el.addEventListener("click", () => pfLiveToggle(i));
+    else if (el.dataset.pf === "today") el.addEventListener("click", () => pfTodayOne(i));
     else if (el.dataset.pf === "xlsx") el.addEventListener("click", () => exportPfXlsx(i));
     else el.addEventListener("change", () => {
       const k = el.dataset.pf;
@@ -697,6 +776,9 @@ function renderPf(){
       save(LS_PF, pf); renderPf(); notifyPf();
     });
   });
+  // وضعیت نمونه‌گیرها برای دکمه‌های 📡 — با تاخیر کوتاه تا رندرهای پشت‌سرهم اسپم نشود
+  clearTimeout(pfLiveTimer);
+  pfLiveTimer = setTimeout(pfLiveRefresh, 800);
 }
 const notifyPf = () => { save(LS_PF, pf); save("pf_ui_ts_v1", Date.now());
                          scheduleRemoteSave(); notify(); };
