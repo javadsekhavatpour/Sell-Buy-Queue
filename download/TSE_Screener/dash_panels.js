@@ -20,7 +20,8 @@
 "use strict";
 (function(){
 const LS_RULES  = "pf_rules_v1", LS_RMODE = "pf_rules_mode_v1",
-      LS_PRESETS = "pf_user_presets_v1", LS_PF = "pf_portfolio_v1";
+      LS_PRESETS = "pf_user_presets_v1", LS_PF = "pf_portfolio_v1",
+      LS_RRULES = "pf_user_rules_v1", LS_RSEED = "pf_rulepresets_seeded_v1";
 /* کلید خاموش/روشن جمع‌آوری لحظه‌ای tradersarena در داشبورد پرتفوی — تصمیم
    کاربر: «پروژه جمع‌آوری اطلاعات لحظه‌ای فعلاً متوقف می‌کنم … بانک‌های raw
    فقط توسط raw_collector ساخته شود». با false، به‌جای دکمه‌های 💾/📡/⏪ فقط
@@ -36,6 +37,10 @@ let rules = load(LS_RULES) || [];
 rules.forEach(r => { if (!r.type) r.type = "col"; });   // قواعد قدیمی = گروه ۱
 let rulesMode = load(LS_RMODE) || "all";
 let presets = load(LS_PRESETS) || [];
+/* مجموعه‌شرط‌های نام‌دار — درخواست کاربر: «شروطی که تعریف می‌کنیم تحت نامی
+   ذخیره شود تا در جداول قابل استفاده باشد». ساختار مثل پریست ستون‌ها:
+   [{id, title, rules, mode}] — بین همهٔ صفحات مشترک و با سرور همگام. */
+let rulePresets = load(LS_RRULES) || [];
 let pf = load(LS_PF);
 if (!pf || !Array.isArray(pf.items))
   pf = {items: (pf && Array.isArray(pf.items)) ? pf.items : [], only: true};
@@ -43,8 +48,11 @@ const listeners = [];
 const notify = () => listeners.forEach(f => { try{ f(); }catch(e){ /* صفحه */ } });
 const uiTs = () => Number(load("pf_ui_ts_v1")) || 0;
 const persistRules = () => { save(LS_RULES, rules); save("pf_ui_ts_v1", Date.now()); scheduleRemoteSave(); };
+const persistRulePresets = () => { save(LS_RRULES, rulePresets);
+                                   save("pf_ui_ts_v1", Date.now()); scheduleRemoteSave(); };
 const persistAll = () => { save(LS_RULES, rules); save(LS_RMODE, rulesMode);
-                           save(LS_PRESETS, presets); save(LS_PF, pf);
+                           save(LS_PRESETS, presets); save(LS_RRULES, rulePresets);
+                           save(LS_PF, pf);
                            save("pf_ui_ts_v1", Date.now()); scheduleRemoteSave(); };
 
 /* ───────── همگام‌سازی وضعیت با سرور (درخواست کاربر: پرتفوی قبلی دوباره وارد نشود) ─────────
@@ -91,7 +99,7 @@ function pushRemote(){
   try{
     fetch(apiBaseNow() + "/api/ui_state", {method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({pf, rules, rulesMode, presets, ts: Date.now()})}
+      body: JSON.stringify({pf, rules, rulesMode, presets, rulePresets, ts: Date.now()})}
     ).catch(() => {});
   }catch(e){ /* سرور نیست — فقط localStorage */ }
 }
@@ -110,6 +118,7 @@ function pullRemote(){
         if (Array.isArray(st.rules)){ rules = st.rules; rules.forEach(r => { if (!r.type) r.type = "col"; }); }
         if (st.rulesMode) rulesMode = st.rulesMode;
         if (Array.isArray(st.presets)) presets = st.presets;
+        if (Array.isArray(st.rulePresets)) rulePresets = st.rulePresets;
         if (st.pf && Array.isArray(st.pf.items))
           pf = {items: st.pf.items, only: st.pf.only !== false};
         persistAll();
@@ -134,7 +143,17 @@ const numFields = () => (adapter.fields || [])
   .filter(f => !(adapter.isText && adapter.isText(f.en)));
 function sideVal(r, s){
   if (!adapter || !adapter.num) return null;
-  const f = adapter.num(r, s.en);
+  /* کندل جاری/کندل قبل (درخواست کاربر): هر طرف مقایسهٔ ۲ ستونی می‌تواند به‌جای
+     مقدارِ همین ردیف، مقدار «کندل قبل» همان فیلد را مبنا بگیرد — مثال:
+     «ورود پول ×1.2 بیشتر از ورود پول ×1 [کندل قبل]». سابقه از adapter.hist؛
+     اگر نداشت یا نامعتبر بود، شرط برقرار نمی‌شود (null). */
+  let f = null;
+  if (s.h === "prev" && adapter.hist){
+    const p = adapter.hist(r, s.en);
+    if (p !== null && p !== undefined && isFinite(Number(p))) f = Number(p);
+  } else {
+    f = adapter.num(r, s.en);
+  }
   if (f === null || f === undefined || !isFinite(f)) return null;
   const n = Number(s.num);
   switch (s.ar){
@@ -191,7 +210,8 @@ function rowHit(r, hits){
 function ruleText(ru){
   if (ru.type === "cmp2"){
     const side = s => `${faOrKey(s.en)}` +
-      (s.ar && s.ar !== "none" ? ` ${AR_OPS[s.ar].replace(/ \(.+\)/, "")} ${s.num}` : "");
+      (s.ar && s.ar !== "none" ? ` ${AR_OPS[s.ar].replace(/ \(.+\)/, "")} ${s.num}` : "") +
+      (s.h === "prev" ? " [کندل قبل]" : "");
     return `مقایسه ۲ ستونی: ${side(ru.L)} ${CMP_OPS[ru.cmp] || ru.cmp} ${side(ru.R)}`;
   }
   return `${faOrKey(ru.en)} — ${ru.mode === "chg" ? "٪تغییر نسبت به جلسهٔ قبل" : "مقدار"}` +
@@ -280,6 +300,16 @@ function ensureView(){
         <select id="dp-mode"><option value="all">همهٔ شروط</option><option value="any">هرکدام</option></select>
       </label>
     </div>
+    <div class="dp-row">
+      <span class="dp-tag">مجموعه‌شرط با نام</span>
+      <input type="text" id="dp-rulep-title" placeholder="عنوان مجموعهٔ شرط (مثلاً: ورود پول قوی)" title="شروط فعلیِ این صفحه با این عنوان ذخیره می‌شود؛ تعریف بین همهٔ داشبوردها مشترک است و با سرور همگام می‌ماند">
+      <button class="dp-btn primary" id="dp-rulep-save" title="همهٔ شروط فعلی + حالت «ترکیب سطر» با این عنوان ذخیره می‌شود؛ بعداً در هر جدول با دکمهٔ ⚡ (نوار بالا یا همین‌جا) قابل اعمال است">💾 ذخیرهٔ شروط فعلی</button>
+      <select id="dp-rulep-sel" title="مجموعه‌شرط‌های ذخیره‌شده"></select>
+      <button class="dp-btn" id="dp-rulep-load" title="شروط فعلی این جدول را با همین مجموعه جایگزین می‌کند (شروط قبلی حذف می‌شوند)">📥 جایگزینی</button>
+      <button class="dp-btn" id="dp-rulep-add" title="شرط‌های این مجموعه به شروط فعلی اضافه می‌شوند — شروط قبلی می‌مانند">➕ افزودن</button>
+      <button class="dp-btn" id="dp-rulep-upd" title="همین مجموعهٔ ذخیره‌شده با شروطِ فعلی به‌روزرسانی می‌شود (بعد از تغییر شروط، تغییر را در مجموعه بنویسید)">✏️ به‌روزرسانی</button>
+      <button class="dp-btn del" id="dp-rulep-del" title="حذف کامل این مجموعهٔ ذخیره‌شده">🗑</button>
+    </div>
     <div class="dp-note">گروه ۱ «مقدار ستون»: فیلد + (مقدار یا ٪تغییر نسبت به جلسهٔ قبل) + کمتر/بیشتر + عدد آستانه.
       گروه ۲ «مقایسه ۲ ستونی»: هر طرف = فیلد + عمل چهارگانه (+ − × ÷) + عدد؛ قیاس دو طرف با بیشتر/کمتر/مساوی.
       شرطِ برقرار → نشان زرد ⚡ روی سلول فیلد (طرف اول در مقایسه ۲ ستونی) + ته‌رنگ سطر.</div>
@@ -340,8 +370,8 @@ function ensureView(){
   viewEl.querySelector("#dp-add-cmp2").addEventListener("click", () => {
     const f1 = firstNumField(), f2 = (adapter.fields[1] || {}).en || f1;
     rules.push({id: Date.now() + Math.random(), type: "cmp2", on: true,
-                L: {en: f1, ar: "none", num: 0}, cmp: "gt",
-                R: {en: f2, ar: "none", num: 0}});
+                L: {en: f1, ar: "none", num: 0, h: "cur"}, cmp: "gt",
+                R: {en: f2, ar: "none", num: 0, h: "cur"}});
     persistRules(); renderRules(); notify();
   });
   viewEl.querySelector("#dp-demo").addEventListener("click", () => {
@@ -356,6 +386,43 @@ function ensureView(){
   modeSel.value = rulesMode;
   modeSel.addEventListener("change", () => {
     rulesMode = modeSel.value; save(LS_RMODE, rulesMode); renderRules(); notify();
+  });
+  /* مجموعه‌شرط‌های نام‌دار (درخواست کاربر: «شروطی که تعریف می‌کنیم تحت نامی
+     ذخیره شود تا در جداول قابل استفاده باشد») — ذخیره/جایگزینی/افزودن/
+     به‌روزرسانی/حذف؛ اعمال از همین‌جا یا دکمهٔ ⚡ نوار بالای هر جدول */
+  const rulepSel = viewEl.querySelector("#dp-rulep-sel");
+  viewEl.querySelector("#dp-rulep-save").addEventListener("click", () => {
+    const title = viewEl.querySelector("#dp-rulep-title").value.trim();
+    if (!title){ alert("برای مجموعهٔ شرط عنوان بنویسید"); return; }
+    if (!rules.length){ alert("اول شرط تعریف کنید — لیست شروط خالی است"); return; }
+    rulePresets.push({id: Date.now() + Math.random(), title,
+                      rules: JSON.parse(JSON.stringify(rules)), mode: rulesMode});
+    persistRulePresets(); renderRulePresets(); renderBars();
+    viewEl.querySelector("#dp-rulep-title").value = "";
+  });
+  viewEl.querySelector("#dp-rulep-load").addEventListener("click", () => {
+    if (!rulepSel.value){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    applyRulePreset(rulepSel.value);
+  });
+  viewEl.querySelector("#dp-rulep-add").addEventListener("click", () => {
+    const p = rulePresets.find(x => String(x.id) === String(rulepSel.value));
+    if (!p){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    rules = rules.concat(JSON.parse(JSON.stringify(p.rules || [])));
+    persistRules(); renderRules(); notify();
+  });
+  viewEl.querySelector("#dp-rulep-upd").addEventListener("click", () => {
+    const p = rulePresets.find(x => String(x.id) === String(rulepSel.value));
+    if (!p){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    if (!rules.length){ alert("شروط فعلی خالی است — چیزی برای به‌روزرسانی نیست"); return; }
+    p.rules = JSON.parse(JSON.stringify(rules)); p.mode = rulesMode;
+    persistRulePresets(); renderRulePresets(); renderBars();
+  });
+  viewEl.querySelector("#dp-rulep-del").addEventListener("click", () => {
+    const i = rulePresets.findIndex(x => String(x.id) === String(rulepSel.value));
+    if (i < 0){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    if (!confirm(`مجموعهٔ شرط «${rulePresets[i].title}» حذف شود؟`)) return;
+    rulePresets.splice(i, 1);
+    persistRulePresets(); renderRulePresets(); renderBars();
   });
   // پیش‌فرض‌ها — ذخیره/انصراف ویرایشگر
   viewEl.querySelector("#dp-preset-save").addEventListener("click", savePreset);
@@ -529,6 +596,10 @@ const arOpts = sel => Object.entries(AR_OPS).map(([v, t]) =>
   `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
 const cmpOpts = sel => Object.entries(CMP_OPS).map(([v, t]) =>
   `<option value="${v}"${v === sel ? " selected" : ""}>${t}</option>`).join("");
+/* کندل جاری/کندل قبل — مبنا هر طرف مقایسهٔ ۲ ستونی (درخواست کاربر) */
+const candleOpts = sel =>
+  `<option value="cur"${(sel || "cur") === "cur" ? " selected" : ""}>کندل جاری</option>` +
+  `<option value="prev"${sel === "prev" ? " selected" : ""}>کندل قبل</option>`;
 function hitsPreview(ru){
   const rows = (adapter.rows ? adapter.rows() : [])
     .map(r => ({r, res: evalRule(r, ru)})).filter(x => x.res && x.res.hit);
@@ -536,7 +607,16 @@ function hitsPreview(ru){
   const names = rows.slice(0, 12).map(x => x.r.symbol).join("، ");
   return `<b>${rows.length} نماد:</b> ${names}${rows.length > 12 ? " …" : ""}`;
 }
+function renderRulePresets(){
+  const sel = viewEl.querySelector("#dp-rulep-sel");
+  if (!sel) return;
+  sel.innerHTML = rulePresets.length
+    ? rulePresets.map(p =>
+        `<option value="${p.id}">${p.title} (${(p.rules || []).length} شرط)</option>`).join("")
+    : '<option value="">— مجموعهٔ ذخیره‌شده‌ای نیست —</option>';
+}
 function renderRules(){
+  renderRulePresets();
   const list = viewEl.querySelector("#dp-rules-list");
   const demoBtn = viewEl.querySelector("#dp-demo");
   demoBtn.hidden = !adapter.demo;
@@ -554,12 +634,14 @@ function renderRules(){
         <select class="dp-fld" data-act="L.en" data-i="${i}">${fldOptions(ru.L.en)}</select>
         <select data-act="L.ar" data-i="${i}" title="عمل محاسباتی">${arOpts(ru.L.ar)}</select>
         <input type="number" step="any" data-act="L.num" data-i="${i}" value="${ru.L.num ?? ""}" title="مقدار عددی طرف اول">
+        <select data-act="L.h" data-i="${i}" title="مبنای طرف اول — کندل جاری یا کندل قبل">${candleOpts(ru.L.h)}</select>
         <span>)</span>
         <select data-act="cmp" data-i="${i}" title="شرط قیاس">${cmpOpts(ru.cmp)}</select>
         <span>(</span>
         <select class="dp-fld" data-act="R.en" data-i="${i}">${fldOptions(ru.R.en)}</select>
         <select data-act="R.ar" data-i="${i}" title="عمل محاسباتی">${arOpts(ru.R.ar)}</select>
         <input type="number" step="any" data-act="R.num" data-i="${i}" value="${ru.R.num ?? ""}" title="مقدار عددی طرف دوم">
+        <select data-act="R.h" data-i="${i}" title="مبنای طرف دوم — کندل جاری یا کندل قبل">${candleOpts(ru.R.h)}</select>
         <span>)</span>
         <span class="dp-hits">${hitsPreview(ru)}</span>
         <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف شرط">🗑</button>
@@ -594,6 +676,8 @@ function renderRules(){
       el.addEventListener("change", () => { rules[i][act[0]].ar = el.value; apply(); });
     } else if (act === "L.num" || act === "R.num"){
       el.addEventListener("change", () => { rules[i][act[0]].num = Number(el.value); apply(); });
+    } else if (act === "L.h" || act === "R.h"){   // کندل جاری / کندل قبل
+      el.addEventListener("change", () => { rules[i][act[0]].h = el.value; apply(); });
     } else el.addEventListener("change", () => {
       rules[i][act] = act === "value" ? Number(el.value) : el.value; apply();
     });
@@ -692,6 +776,62 @@ function savePreset(){
   // پس از ذخیره همان ستون‌ها روی جدول اعمال شوند تا نتیجه بلافاصله دیده شود
   const apply = cols.filter(en => faName(en));
   if (apply.length && adapter.applyCols) adapter.applyCols(apply);
+}
+
+/* ───────── اعمال پریست‌ها — ساختار واحد برای همهٔ داشبوردها ─────────
+   درخواست کاربر: «یک ساختاری تعریف کن که کلیه دکمه‌های تعریفی پیش‌فرض و
+   شروط پیش‌فرض برای همه داشبوردها کار کند چون همه اینها جدول دارد نیاز به
+   انتخاب ستون و اجرای شرط دارد». هر صفحه فقط:
+   ۱) <span id="pf-preset-btns"></span> در نوار ابزارش،
+   ۲) یک خط بعد از DashPanels.init:  DashPanels.mountPresetBar("#pf-preset-btns")
+   نوار خودش دکمه‌های 🎛 مجموعه‌ستون و ⚡ مجموعه‌شرط را می‌سازد و با هر
+   تغییر/همگام‌سازی خودش را تازه می‌کند — بدون توابع per-page مثل
+   renderPresetButtons که در برخی صفحات فراموش می‌شد (عامل خرابی history). */
+function applyColPreset(id){
+  const p = presets.find(x => String(x.id) === String(id));
+  if (!p || !adapter.applyCols) return;
+  const cols = (p.cols || []).filter(en => faName(en));
+  if (cols.length) adapter.applyCols(cols);
+}
+function applyRulePreset(id){
+  const p = rulePresets.find(x => String(x.id) === String(id));
+  if (!p) return;
+  rules = JSON.parse(JSON.stringify(p.rules || []));
+  rules.forEach(r => { if (!r.type) r.type = "col"; });   // قواعد قدیمی = گروه ۱
+  if (p.mode){ rulesMode = p.mode; save(LS_RMODE, rulesMode); }
+  persistRules(); renderRules(); notify();
+}
+const bars = [];
+function renderBars(){
+  bars.forEach(wrap => {
+    if (!wrap.isConnected) return;
+    const colBtns = presets.map(p =>
+      `<button class="btn" data-pbar="col" data-id="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» روی جدول همین صفحه — ${(p.cols || []).length} فیلد ذخیره‌شده (فیلدهای موجودِ این صفحه اعمال می‌شود)">🎛 ${p.title}</button>`);
+    const ruleBtns = rulePresets.map(p =>
+      `<button class="btn" data-pbar="rule" data-id="${p.id}" title="اعمال مجموعهٔ شرط «${p.title}» روی جدول همین صفحه — ${(p.rules || []).length} شرط، جایگزین شروط فعلی می‌شود؛ ویرایش در تب ⚡ شروط داشبورد مدیریت">⚡ ${p.title}</button>`);
+    wrap.innerHTML = colBtns.join("") + ruleBtns.join("");
+    wrap.querySelectorAll("[data-pbar]").forEach(b =>
+      b.addEventListener("click", () =>
+        b.dataset.pbar === "col" ? applyColPreset(b.dataset.id)
+                                 : applyRulePreset(b.dataset.id)));
+  });
+}
+function mountPresetBar(sel){
+  const w = typeof sel === "string" ? document.querySelector(sel) : sel;
+  if (!w || bars.includes(w)) return;
+  bars.push(w);
+  listeners.push(renderBars);   // با هر تغییر شروط/پریست/همگام‌سازی از سرور تازه شود
+  renderBars();
+}
+/* شروط پیش‌فرض آغازین (اختیاری) — صفحه می‌تواند در init بدهد:
+   seedRules: [{title, rules:[…], mode}] — مثل seed پریست ستون‌ها، فقط بار اول */
+function seedRulePresets(){
+  if (load(LS_RSEED) || !adapter.seedRules || rulePresets.length) return;
+  adapter.seedRules.forEach((s, i) =>
+    rulePresets.push({id: Date.now() + i, title: s.title,
+                      rules: JSON.parse(JSON.stringify(s.rules || [])),
+                      mode: s.mode || "all"}));
+  persistRulePresets(); save(LS_RSEED, true);
 }
 
 /* ───────── جمع‌آوری و پرکردن تکی هر ردیف پرتفوی ─────────
@@ -881,6 +1021,7 @@ window.DashPanels = {
     if (a && a.onChange) listeners.push(a.onChange);   // هر تغییر قاعده/پریست/پرتفوی
     apiBase = (a && a.apiBase) || "";
     seedPresets();
+    seedRulePresets();
     // بعد از پایان کامل اسکریپت صفحه — apiBase ممکن است به متغیرهای
     // دیرتعریف صفحه (IS_FILE/API_BASE) ارجاع بدهد
     setTimeout(pullRemote, 0);
@@ -893,11 +1034,11 @@ window.DashPanels = {
   /* پریست‌ها — برای دکمه‌های نوار ابزار در همهٔ صفحات (درخواست کاربر) */
   presetsList: () => presets.map(p => ({id: p.id, title: p.title,
                                         cols: (p.cols || []).slice()})),
-  applyPreset(id){
-    const p = presets.find(x => String(x.id) === String(id));
-    if (!p || !adapter.applyCols) return;
-    const cols = (p.cols || []).filter(en => faName(en));
-    if (cols.length) adapter.applyCols(cols);
-  },
+  rulePresetsList: () => rulePresets.map(p => ({id: p.id, title: p.title,
+                                                rules: (p.rules || []).length,
+                                                mode: p.mode || "all"})),
+  applyPreset: applyColPreset,        // مجموعه‌ستون — همهٔ صفحات
+  applyRulePreset,                    // مجموعه‌شرط — همهٔ صفحات
+  mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + شروط)
 };
 })();

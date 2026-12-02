@@ -916,7 +916,7 @@ DashPanels.init({
     save(LS.cols, visible);
     syncChooserChecks(); renderAll();
   },
-  onChange: () => { renderPresetButtons(); renderAll(); updateRulesChip(); },
+  onChange: () => { renderAll(); updateRulesChip(); },
   cols: () => visible.slice(),   // برای «📥 ستون‌های فعلیِ جدول» در ویرایش پریست
   symbols: () => SYMBOLS.map(s => s.name),
   apiBase: () => IS_FILE ? API_BASE() : "",   // همگام‌سازی تعریف‌ها با data/ui_state.json سرور (تنبل — بعد از تعریف API_BASE)
@@ -953,18 +953,10 @@ document.getElementById("btn-pf").addEventListener("click", () => DashPanels.ope
 document.getElementById("rules-chip").addEventListener("click", () => DashPanels.open("rules"));
 if (new URLSearchParams(location.search).get("view") === "rules") DashPanels.open("rules");
 
-/* دکمه‌های پریست کاربر (تب 🎛 داشبورد مدیریت) — جای دکمه‌های ثابتِ نام گروه‌ها
-   و «پیش‌فرض ۱» (حذف شدند — درخواست کاربر ۱۴۰۵-۰۹-۰۸)؛ تعریف‌ها از داشبورد
-   «پیش‌فرض‌ها» می‌آیند و همین دکمه‌ها در داشبورد سابقهٔ نمادها هم نمایش داده می‌شوند */
-function renderPresetButtons(){
-  const wrap = document.getElementById("pf-preset-btns");
-  if (!wrap) return;
-  const ps = DashPanels.presetsList();
-  wrap.innerHTML = ps.map(p =>
-    `<button class="btn pbtn" data-preset="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» — ${(p.cols || []).length} فیلد ذخیره‌شده (فیلدهای موجودِ این صفحه اعمال می‌شود)">🎛 ${p.title}</button>`).join("");
-  wrap.querySelectorAll("[data-preset]").forEach(b =>
-    b.addEventListener("click", () => DashPanels.applyPreset(b.dataset.preset)));
-}
+/* دکمه‌های پریست (🎛 مجموعه‌ستون + ⚡ مجموعه‌شرط) — ساختار واحد dash_panels:
+   DashPanels.mountPresetBar خودش دکمه‌ها را می‌سازد و با هر تغییر/همگام‌سازی
+   تازه می‌کند؛ تعریف‌ها بین همهٔ داشبوردها مشترک است (نسخهٔ قبلی per-page بود) */
+DashPanels.mountPresetBar("#pf-preset-btns");
 
 function renderStatus(){
   const pfw = pfWeightMap();
@@ -1369,7 +1361,7 @@ document.addEventListener("click", e => {
 });
 
 /* ───────── شروع ───────── */
-renderPresetButtons(); buildChooser(); renderAll();
+buildChooser(); renderAll();   // دکمه‌های پریست با DashPanels.mountPresetBar بالای فایل ساخته شدند
 // اگر آدرس صفحه ?replay=نام فایل.json دارد، بلافاصله فایل شبیه‌سازی بازپخش می‌شود
 // (قبل از اولین poll — تا پاسخ لایو روی بازپخش سبقت نگیرد)
 const rpFile = new URLSearchParams(location.search).get("replay");

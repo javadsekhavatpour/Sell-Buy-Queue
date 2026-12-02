@@ -508,22 +508,16 @@ DashPanels.init({
     localStorage.setItem(LS_HCOLS, JSON.stringify(visible));
     buildHHead(); render();
   },
-  onChange: () => { renderPresetButtons(); render(); },
+  onChange: () => { render(); },
   cols: () => visible.slice(),   // برای «📥 ستون‌های فعلیِ جدول» در ویرایش پریست
   symbols: () => DATA ? DATA.symbols.map(s => s.name) : [],
   apiBase: "",   // همان‌مبدأ — پرتفوی/شروط/پریست‌ها با data/ui_state.json سرور همگام می‌مانند
 });
-/* دکمه‌های پریست کاربر (تب 🎛 داشبورد مشترک) — همان دکمه‌های دیده‌بان لایو؛
-   «اعمال» فقط فیلدهای موجود در این صفحه را می‌گذارد */
-function renderPresetButtons(){
-  const wrap = document.getElementById("pf-preset-btns");
-  if (!wrap) return;
-  const ps = DashPanels.presetsList();
-  wrap.innerHTML = ps.map(p =>
-    `<button class="btn" data-preset="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» — ${(p.cols || []).length} فیلد ذخیره‌شده (فیلدهای موجودِ این صفحه اعمال می‌شود)">🎛 ${p.title}</button>`).join("");
-  wrap.querySelectorAll("[data-preset]").forEach(b =>
-    b.addEventListener("click", () => DashPanels.applyPreset(b.dataset.preset)));
-}
+/* دکمه‌های پریست (🎛 مجموعه‌ستون + ⚡ مجموعه‌شرط) — ساختار واحد dash_panels:
+   خودش رندر می‌کند و با هر تغییر/همگام‌سازی تازه می‌شود. قبلاً
+   renderPresetButtons فقط داخل onChange صدا زده می‌شد و در استارت صفحه
+   دکمه‌ها ظاهر نمی‌شدند — عامل «کار نکردن پیش‌فرض‌ها در این داشبورد». */
+DashPanels.mountPresetBar("#pf-preset-btns");
 document.getElementById("btn-hrules").onclick = () => DashPanels.open("rules");
 document.getElementById("btn-hpresets").onclick = () => DashPanels.open("presets");
 document.getElementById("btn-hpf").onclick = () => DashPanels.open("pf");
