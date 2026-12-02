@@ -318,7 +318,8 @@ function ensureView(){
   <div class="dp-pane" data-pane="presets" hidden>
     <div class="dp-note">مجموعه‌ستون پیش‌فرض بسازید: عنوان بگذارید، تیکِ هر «گروه» همهٔ فیلدهای آن گروه
       را انتخاب می‌کند و بعد می‌توانید تک‌تک حذف کنید. «اعمال» همان ستون‌ها را روی صفحهٔ فعلی
-      می‌گذارد؛ تعریف‌ها بین همهٔ صفحات مشترک است (فیلدهای ناموجود در صفحه، اعمال نمی‌شوند).</div>
+      می‌گذارد؛ تعریف‌ها بین همهٔ صفحات مشترک است — ستون‌های هم‌مفهوم بین صفحات خودکار نگاشت
+      می‌شوند (مثل «حجم کل» دیده‌بان ↔ «حجم روز» سابقه) و فیلدهای واقعاً ناموجود با پیام رد می‌شوند.</div>
     <div class="dp-row">
       <input type="text" id="dp-preset-title" placeholder="عنوان پیش‌فرض (مثلاً: پورتفوی من)">
       <button class="dp-btn primary" id="dp-preset-save">💾 ذخیره</button>
@@ -754,10 +755,8 @@ function renderPresets(){
       editSet = new Set(adapter.cols ? adapter.cols() : (p.cols || []));
       renderPresets();
     }
-    else {   // اعمال — فقط فیلدهای موجود در این صفحه
-      const cols = (p.cols || []).filter(en => faName(en));
-      if (!cols.length){ alert("هیچ‌کدام از فیلدهای این پیش‌فرض در این صفحه موجود نیست"); return; }
-      if (adapter.applyCols) adapter.applyCols(cols);
+    else {   // اعمال — با نگاشت هم‌مفهوم‌ها بین صفحات (مثل total_volume→trade_volume)
+      applyColPreset(p.id);
     }
   }));
 }
@@ -774,8 +773,8 @@ function savePreset(){
   editId = null; editSet = new Set();
   persistAll(); renderPresets(); notify();
   // پس از ذخیره همان ستون‌ها روی جدول اعمال شوند تا نتیجه بلافاصله دیده شود
-  const apply = cols.filter(en => faName(en));
-  if (apply.length && adapter.applyCols) adapter.applyCols(apply);
+  const rc = resolveCols(cols);
+  if (rc.cols.length && adapter.applyCols) adapter.applyCols(rc.cols);
 }
 
 /* ───────── اعمال پریست‌ها — ساختار واحد برای همهٔ داشبوردها ─────────
@@ -786,17 +785,73 @@ function savePreset(){
    ۲) یک خط بعد از DashPanels.init:  DashPanels.mountPresetBar("#pf-preset-btns")
    نوار خودش دکمه‌های 🎛 مجموعه‌ستون و ⚡ مجموعه‌شرط را می‌سازد و با هر
    تغییر/همگام‌سازی خودش را تازه می‌کند — بدون توابع per-page مثل
-   renderPresetButtons که در برخی صفحات فراموش می‌شد (عامل خرابی history). */
+   renderPresetButtons که در برخی صفحات فراموش می‌شد (عامل خرابی history).
+
+   نگاشت بین‌صفحه‌ای (درخواست کاربر: «همچنان در history پیش‌فرض‌ها کار نمی‌کند»):
+   دو جدول برای یک مفهوم شناسهٔ متفاوت دارند (دیده‌بان: buyer_power/total_volume/
+   money_flow_ratio_pct… — سابقه: buy_power/trade_volume/money_flow_pct…)؛
+   پریستِ ذخیره‌شده از صفحهٔ دیگر فقط ۰ تا ۳ فیلد تطبیق می‌گرفت و بقیه بی‌صدا
+   رد می‌شد — یعنی «کار نمی‌کرد». جدول خانواده‌ها مفاهیم مشترک را نگاشت می‌کند
+   و ستون‌های واقعاً ناموجود با پیام روشن رد می‌شوند. */
+const COL_FAMILIES = [   // هر ردیف = یک مفهوم مشترک با شناسهٔ متفاوت در هر صفحه
+  ["buy_power", "buyer_power"],                   // قدرت خرید سرانهٔ حقیقی روز
+  ["trade_volume", "total_volume"],               // حجم روز
+  ["money_flow_pct", "money_flow_ratio_pct"],     // نسبت ورود پول ٪
+  ["mf5_pct", "mf_ratio_5d_pct"],                 // نسبت ۵ روزهٔ ورود پول
+  ["mf30_pct", "mf_ratio_30d_pct"],               // نسبت ۳۰ روزهٔ ورود پول
+  ["vol5_pct", "volume_ratio_5d_pct"],            // حجم نسبت به میانگین ۵ روزه
+  ["vol30_pct", "volume_ratio_30d_pct"],          // حجم نسبت به میانگین ۳۰ روزه
+  ["bs_count_ratio", "buyer_seller_count_ratio"], // نسبت تعداد خریدار به فروشنده
+  ["flow_rial", "real_money_flow"],               // ورود/خروج پول حقیقی (ریال)
+];
+const aliasOf = en => {   // شناسه‌های هم‌مفهومِ یک شناسه، در همهٔ صفحات
+  const fam = COL_FAMILIES.find(f => f.includes(en));
+  return fam ? fam.filter(x => x !== en) : [];
+};
+function resolveCols(cols){
+  const have = new Set((adapter.fields || []).map(f => f.en));
+  const out = [], skipped = [];
+  (cols || []).forEach(c => {
+    let id = null;
+    if (have.has(c)) id = c;
+    else {
+      const alt = aliasOf(c).find(a => have.has(a));
+      if (alt) id = alt;
+    }
+    if (id && !out.includes(id)) out.push(id);
+    else if (!id) skipped.push(c);
+  });
+  return {cols: out, skipped};
+}
+/* نگاشت فیلد یک شرط به معادلِ همین صفحه — «شروط ذخیره‌شده در جداول قابل استفاده» */
+const mapFieldEn = en => (!en || faName(en)) ? en
+  : (aliasOf(en).find(a => faName(a)) || en);
+const mapRule = ru => {
+  const m = JSON.parse(JSON.stringify(ru));
+  if (m.type === "cmp2"){ m.L.en = mapFieldEn(m.L.en); m.R.en = mapFieldEn(m.R.en); }
+  else m.en = mapFieldEn(m.en);
+  return m;
+};
 function applyColPreset(id){
   const p = presets.find(x => String(x.id) === String(id));
   if (!p || !adapter.applyCols) return;
-  const cols = (p.cols || []).filter(en => faName(en));
-  if (cols.length) adapter.applyCols(cols);
+  const rc = resolveCols(p.cols);
+  if (!rc.cols.length){
+    alert(`هیچ فیلدی از مجموعهٔ «${p.title || "بی‌عنوان"}» در این صفحه قابل اعمال نیست — ` +
+          `${(p.cols || []).length} فیلد ذخیره‌شده مربوط به جدول دیگری است ` +
+          `(مثل ستون‌های لحظه‌ای دیده‌بان: ${rc.skipped.slice(0, 3).join("، ")})`);
+    return;
+  }
+  adapter.applyCols(rc.cols);
+  if (rc.skipped.length)
+    alert(`مجموعهٔ «${p.title || "بی‌عنوان"}» اعمال شد — ${rc.skipped.length} فیلد ` +
+          `در این صفحه موجود نبود و رد شد: ${rc.skipped.slice(0, 4).join("، ")}` +
+          `${rc.skipped.length > 4 ? " …" : ""}`);
 }
 function applyRulePreset(id){
   const p = rulePresets.find(x => String(x.id) === String(id));
   if (!p) return;
-  rules = JSON.parse(JSON.stringify(p.rules || []));
+  rules = (p.rules || []).map(mapRule);   // فیلدها به معادل همین صفحه نگاشت شود
   rules.forEach(r => { if (!r.type) r.type = "col"; });   // قواعد قدیمی = گروه ۱
   if (p.mode){ rulesMode = p.mode; save(LS_RMODE, rulesMode); }
   persistRules(); renderRules(); notify();
@@ -806,7 +861,7 @@ function renderBars(){
   bars.forEach(wrap => {
     if (!wrap.isConnected) return;
     const colBtns = presets.map(p =>
-      `<button class="btn" data-pbar="col" data-id="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» روی جدول همین صفحه — ${(p.cols || []).length} فیلد ذخیره‌شده (فیلدهای موجودِ این صفحه اعمال می‌شود)">🎛 ${p.title}</button>`);
+      `<button class="btn" data-pbar="col" data-id="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» روی جدول همین صفحه — ${(p.cols || []).length} فیلد ذخیره‌شده؛ ستون‌های هم‌مفهوم بین صفحات خودکار نگاشت می‌شوند">🎛 ${p.title}</button>`);
     const ruleBtns = rulePresets.map(p =>
       `<button class="btn" data-pbar="rule" data-id="${p.id}" title="اعمال مجموعهٔ شرط «${p.title}» روی جدول همین صفحه — ${(p.rules || []).length} شرط، جایگزین شروط فعلی می‌شود؛ ویرایش در تب ⚡ شروط داشبورد مدیریت">⚡ ${p.title}</button>`);
     wrap.innerHTML = colBtns.join("") + ruleBtns.join("");
@@ -1037,8 +1092,9 @@ window.DashPanels = {
   rulePresetsList: () => rulePresets.map(p => ({id: p.id, title: p.title,
                                                 rules: (p.rules || []).length,
                                                 mode: p.mode || "all"})),
-  applyPreset: applyColPreset,        // مجموعه‌ستون — همهٔ صفحات
-  applyRulePreset,                    // مجموعه‌شرط — همهٔ صفحات
+  applyPreset: applyColPreset,        // مجموعه‌ستون — همهٔ صفحات، با نگاشت هم‌مفهوم‌ها
+  applyRulePreset,                    // مجموعه‌شرط — همهٔ صفحات، با نگاشت فیلدها
   mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + شروط)
+  resolveCols,                        // نگاشت شناسه‌های ستون به معادل همین صفحه
 };
 })();
