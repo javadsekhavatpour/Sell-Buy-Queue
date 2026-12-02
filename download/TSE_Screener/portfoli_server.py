@@ -819,8 +819,32 @@ def _replay_frames(root: Path, symbol: str, date: str | None, max_frames: int,
     date, per_symbol, per_cfg = psim.collect_day(root, date)
     if symbol:
         if symbol not in per_symbol:
+            # پیام خودتشخیصی — بانک همین ریشه هست؟ چه تاریخ‌هایی دارد؟ (بازخورد
+            # کاربر: «در بانک RAW_فخوز اطلاعات هست ولی بازپخش می‌گوید نیست»)
+            db = root / "data" / "raw" / f"raw_{symbol}.sqlite"
+            hint = ""
+            if db.exists():
+                try:
+                    con = sqlite3.connect(str(db), timeout=10)
+                    rr = con.execute("SELECT date_jalali, COUNT(*) FROM raw_snapshots "
+                                     "GROUP BY date_jalali ORDER BY date_jalali DESC "
+                                     "LIMIT 3").fetchall()
+                    con.close()
+                except sqlite3.Error:
+                    rr = []
+                if rr:
+                    hint = (" — بانک raw_" + symbol + ".sqlite همین ریشه هست ولی "
+                            "تاریخ‌هایش: " + "، ".join(f"{r[0]} ({r[1]} سطر)" for r in rr)
+                            + "؛ تاریخ «" + (date or "?") + "» در آن نیست")
+                else:
+                    hint = f" — بانک raw_{symbol}.sqlite همین ریشه هست ولی خالی است"
+            else:
+                hint = (" — بانک raw_" + symbol + ".sqlite در «" + str(root / "data" / "raw")
+                        + "» نیست؛ بانکی که دادهٔ آن را دیده‌اید در پوشهٔ سرور دیگری است "
+                        "(مثلاً پوشهٔ raw_collector) — هر دو اسکریپت را از یک پوشه اجرا کنید "
+                        "یا بانک را به data/raw همین ریشه کپی کنید")
             raise ValueError(f"برای نماد «{symbol}» در تاریخ {date or 'آخرین روز'} "
-                             "داده‌ای در بانک خام نیست")
+                             f"داده‌ای در بانک خام نیست{hint}")
         per_symbol = {symbol: per_symbol[symbol]}
         per_cfg = {symbol: per_cfg[symbol]}
     frames = psim.build_frames(per_symbol, per_cfg, root, date, max_frames, trend_window)
