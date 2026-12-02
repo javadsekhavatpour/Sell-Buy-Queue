@@ -210,6 +210,11 @@ async function loadData(){
       j.symbols.map(s => `<option value="${s.name}">${s.name}${s.pf ? " ⭐" : ""}</option>`).join("");
     // از دکمهٔ 📜 کنار نام نماد در دیده‌بان لایو می‌آید — انتخاب همان نماد
     if (symParam && j.symbols.some(s => s.name === symParam)) sel.value = symParam;
+    // نمادهای پرتفوی که هنوز سابقه ندارند — پیام روشن به‌جای «بروز نیست»
+    const miss = j.pf_missing || [];
+    if (miss.length) document.getElementById("st").textContent =
+      "سابقهٔ این نمادهای پرتفوی هنوز در بانک نیست: " + miss.join("، ") +
+      " — همگام‌سازی خودکار سرور در جریان است (چند ثانیه بعد صفحه را دوباره باز کنید) یا «⬇ سابقهٔ پرتفوی» را بزنید";
     sel.onchange = () => loadData();  // تغییر نماد ← واکشی دوباره با درشت‌نمایی درست
     buildHHead();
     render();

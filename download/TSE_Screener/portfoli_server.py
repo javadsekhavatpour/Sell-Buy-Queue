@@ -174,6 +174,119 @@ def _pf_symbol_names(root: Path) -> list[str]:
     return [it["name"] for it in _pf_items(root)]
 
 
+# ── همگام‌سازی خودکار پرتفوی (خواست کاربر: بدون دکمه، از TSETMC آنلاین) ──
+# روش tradersarena به خواست کاربر کنار گذاشته شد؛ فقط TSETMC.
+_PF_SYNC_EVENT = threading.Event()
+_PF_SYNC_STATE: dict = {"last_fp": None, "last_result": None, "error": None}
+
+
+def _pf_fingerprint(root: Path) -> str:
+    return json.dumps([[i["name"], i["ins"]] for i in _pf_items(root)],
+                      ensure_ascii=False)
+
+
+def _invalidate_computed(root: Path) -> None:
+    """کش محاسباتی /history را کهنه کن — بدون حذف فایل (سازگار با ویندوز):
+    source_rows را -1 می‌گذاریم تا load_computed آن را «ناهم‌رو با بانک خام»
+    ببیند و بار بعدی /history از بانک خام بازمحاسبه و ذخیره کند."""
+    cdb = root / "data" / "raw" / "history_computed.sqlite"
+    if not cdb.exists():
+        return
+    try:
+        con = sqlite3.connect(str(cdb), timeout=3)
+        con.execute("CREATE TABLE IF NOT EXISTS computed_meta "
+                    "(k TEXT PRIMARY KEY, v TEXT)")
+        con.execute("INSERT OR REPLACE INTO computed_meta (k, v) "
+                    "VALUES ('source_rows', '-1')")
+        con.commit()
+        con.close()
+    except sqlite3.Error:
+        pass
+
+
+def _pf_autosync(root: Path) -> dict:
+    """یک پاس همگام‌سازی خودکار پرتفوی با بانک‌ها — هیچ دکمه‌ای لازم نیست.
+
+    برای هر نماد پرتفوی: کد نماد از فیلد/کش/پیکربندی/جستجوی TSETMC →
+    ۱) سابقهٔ روزانهٔ ۴۰۰ روزه از TSETMC در history.sqlite (کفِ ۳۰ روز پوشیده است)
+    ۲) شروع نمونه‌گیر لحظه‌ای (هر ~۳۰ ثانیه → raw_نماد.sqlite)
+    نمادهای حذف‌شده از پرتفوی → توقف نمونه‌گیرشان.
+    """
+    import requests as _rq
+    import history_collector as hc
+    items = _pf_items(root)
+    log: list[str] = []
+    started: list[str] = []
+    hist_ok = 0
+    conn = hc.init_db(root / "data" / "raw" / "history.sqlite")
+    try:
+        with _rq.Session() as ses:
+            for it in items:
+                name, ins = it["name"], it.get("ins") or ""
+                if not ins:
+                    ins = _arena_resolve_ins(root, name) or ""
+                if not ins:
+                    log.append(f"✗ {name}: کد نماد پیدا نشد — فیلد «کد نماد» پرتفوی")
+                    continue
+                try:
+                    res = hc.collect_symbol(ses, conn, name, str(ins), 400)
+                    hist_ok += 1
+                    log.append(f"✓ {name}: سابقهٔ +{res.get('added')} روز "
+                               f"(تا {res.get('newest') or '?'})")
+                except Exception as e:
+                    log.append(f"✗ {name}: سابقه — {str(e)[:100]}")
+                st = _ARENA_SAMPLERS.get(name)
+                if not (st and st.get("running") and not st.get("stop")):
+                    threading.Thread(target=_arena_sampler,
+                                     args=(root, name, str(ins), 30),
+                                     daemon=True, name=f"arena-{name}").start()
+                    started.append(name)
+                    log.append(f"▶ {name}: نمونه‌گیر لحظه‌ای شروع شد (هر ~۳۰ ثانیه؛ "
+                               "در جلسهٔ معاملاتی زنده پر می‌شود)")
+        pf_names = {i["name"] for i in items}
+        for nm, st in _ARENA_SAMPLERS.items():
+            if nm not in pf_names and st.get("running") and not st.get("stop"):
+                st["stop"] = True
+                log.append(f"⏹ {nm}: از پرتفوی حذف شده — نمونه‌گیر متوقف شد")
+    finally:
+        conn.close()
+    if hist_ok:
+        _invalidate_computed(root)   # /history بار بعد از خام بازمحاسبه می‌کند
+    return {"ok": True, "collected": hist_ok, "samplers_started": started, "log": log}
+
+
+def _pf_autosync_worker(root: Path) -> None:
+    """حلقهٔ پس‌زمینه — در استارت سرور یک‌بار، و بعد از هر تغییر پرتفوی."""
+    import time as _t
+    _PF_SYNC_STATE["beat"] = "worker started"
+    while True:
+        _PF_SYNC_STATE["beat"] = "waiting for event"
+        _PF_SYNC_EVENT.wait()
+        _PF_SYNC_STATE["beat"] = "woken — debounce 4s"
+        _PF_SYNC_EVENT.clear()
+        _t.sleep(4)            # debounce — دنبالهٔ تغییرات UI جمع شود
+        try:
+            fp = _pf_fingerprint(root)
+            _PF_SYNC_STATE["beat"] = f"fp={fp[:60]}"
+            if fp == _PF_SYNC_STATE.get("last_fp"):
+                continue       # تغییری در پرتفوی نیست — رد
+            out = _pf_autosync(root)
+            _PF_SYNC_STATE["last_fp"] = fp
+            _PF_SYNC_STATE["last_result"] = out
+            ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            with open(root / "data" / "pf_autosync.log", "a", encoding="utf-8") as f:
+                f.write(f"── {ts} ──\n" + "\n".join(out["log"]) + "\n")
+        except Exception as e:   # هیچ‌وقت نمیرد — خطا در state و ادامه
+            _PF_SYNC_STATE["error"] = f"{type(e).__name__}: {e}"
+
+
+def _start_pf_autosync(root: Path) -> None:
+    """استارت کارگر همگام‌سازی + یک اجرا در راه‌اندازی سرور."""
+    threading.Thread(target=_pf_autosync_worker, args=(root,),
+                     daemon=True, name="pf-autosync").start()
+    _PF_SYNC_EVENT.set()   # اولین اجرا — بعد از تغییر پرتفوی هم دوباره set می‌شود
+
+
 def _arena_resolve_ins(root: Path, name: str) -> str | None:
     """ins_code نماد را از چند منبع پیدا می‌کند (نمادهای تازهٔ پرتفوی مثل فکور):
 
@@ -265,13 +378,8 @@ def _arena_sampler(root: Path, name: str, ins_code: str, interval: int) -> None:
                     st["last"] = f"{key[0]} — {key[1]}"
                     last_key = key
             tick += 1
-            if tick % 5 == 0:   # هر ~۲.۵ دقیقه — دقیقه‌های امروز از histo-momentums
-                try:
-                    ck = _arena_cookie(root)
-                    if ck:
-                        _arena_backfill(root, name, ins_code, ck, 1, [])
-                except Exception:
-                    pass   # جمع‌آوری سابقه نباید نمونه‌گیر لحظه‌ای را بیندازد
+            # روش tradersarena به خواست کاربر کنار گذاشته شد — دقیقه‌های گذشته
+            # فقط با دکمهٔ دستی «↩ پرکردن سابقهٔ دقیقه‌ای»؛ نمونه‌گیر فقط لحظه‌ای می‌گیرد
             _t.sleep(interval)
     finally:
         con.close()
@@ -1165,11 +1273,29 @@ class Handler(BaseHTTPRequestHandler):
                     out["symbols"].sort(key=lambda s: (rank.get(s["name"], 9_999),))
                     for s in out["symbols"]:
                         s["pf"] = s["name"] in rank
+                if pf_names:
+                    # نمادهای پرتفوی که هنوز سابقه‌ای در بانک ندارند — صفحه
+                    # راهنمایی نشان می‌دهد تا کاربر ندانسته فکر کند «بروز نیست»
+                    have = {s["name"] for s in out.get("symbols", [])}
+                    out["pf_missing"] = [n for n in pf_names if n not in have]
                 self._send(200, json.dumps(out, ensure_ascii=False).encode("utf-8"),
                            "application/json; charset=utf-8")
             except Exception as e:
                 self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
                            "application/json; charset=utf-8")
+        elif path == "/api/pf_autosync":  # وضعیت همگام‌سازی خودکار پرتفوی
+            res = _PF_SYNC_STATE.get("last_result") or {}
+            try:
+                tail = (self.root / "data" / "pf_autosync.log").read_text(
+                    encoding="utf-8", errors="replace").splitlines()[-30:]
+            except OSError:
+                tail = []
+            self._send(200, json.dumps({
+                "ok": True, "last_result": res, "log_tail": tail,
+                "error": _PF_SYNC_STATE.get("error"),
+                "beat": _PF_SYNC_STATE.get("beat"),
+                "samplers": {k: v for k, v in _ARENA_SAMPLERS.items()}},
+                ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         elif path.endswith(".json"):  # فایل‌های replay/دادهٔ کنار پروژه
             for f in (HERE / path.lstrip("/"), self.root / path.lstrip("/")):
                 if f.exists() and f.is_file():
@@ -1344,6 +1470,9 @@ class Handler(BaseHTTPRequestHandler):
                 f = self.root / "data" / "ui_state.json"
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_bytes(body)
+                # پرتفوی عوض شد؟ کارگر همگام‌سازی را بیدار کن — سابقهٔ TSETMC
+                # نمادهای تازه + شروع نمونه‌گیر لحظه‌ای، خودکار و بدون دکمه
+                _PF_SYNC_EVENT.set()
                 self._send(200, b'{"ok":true}', "application/json; charset=utf-8")
             except Exception as e:
                 self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"),
@@ -1379,6 +1508,10 @@ def main() -> None:
     url = f"http://localhost:{args.port}/"
     print(f"✓ داشبورد لایو portfoli → {url}")
     print("  دادهٔ لایو از بانک‌های خام؛ تازه‌سازی خودکار هر ۳۰ ثانیه. توقف: Ctrl+C")
+    # همگام‌سازی خودکار پرتفوی: سابقهٔ روزانهٔ TSETMC + شروع نمونه‌گیر لحظه‌ای —
+    # همین حالا و بعد از هر تغییر پرتفوی، بدون هیچ دکمه‌ای
+    _start_pf_autosync(Handler.root)
+    print("  همگام‌سازی خودکار پرتفوی فعال — سابقهٔ TSETMC و نمونه‌گیر لحظه‌ای بدون دکمه")
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
