@@ -287,6 +287,17 @@ def _start_pf_autosync(root: Path) -> None:
     _PF_SYNC_EVENT.set()   # اولین اجرا — بعد از تغییر پرتفوی هم دوباره set می‌شود
 
 
+def _fa_norm(s: str) -> str:
+    """یکسان‌سازی نویسه‌های عربی/فارسی برای مقایسهٔ نام نماد.
+
+    عنوان رسمی بسیاری از نمادها در TSETMC با «ك/ي» عربی است (مثل «اسیاتك»)
+    در حالی که کاربر «ک/ی» فارسی می‌نویسد — بدون این یکسان‌سازی، تطبیق
+    نتیجهٔ جستجو شکست می‌خورد و «کد نماد پیدا نشد» می‌دهد.
+    """
+    return ((s or "").replace("ي", "ی").replace("ك", "ک").replace("ة", "ه")
+            .replace("\u200c", "").strip().lower())
+
+
 def _arena_resolve_ins(root: Path, name: str) -> str | None:
     """ins_code نماد را از چند منبع پیدا می‌کند (نمادهای تازهٔ پرتفوی مثل فکور):
 
@@ -326,8 +337,11 @@ def _arena_resolve_ins(root: Path, name: str) -> str | None:
         lst = d.get("instrumentList") or d.get("data") or []
         for it in lst:
             ins = str(it.get("insCode") or it.get("inscode") or "")
-            nm = str(it.get("lVal18AFC") or it.get("lVal18") or it.get("title") or "")
-            if ins and (name in nm or nm in name):
+            nm = str(it.get("lVal18AFC") or it.get("lVal18")
+                     or it.get("lVal30") or it.get("title") or "")
+            # مقایسه با یکسان‌سازی ك/ک و ي/ی — عنوان رسمی اسیاتک و مشابه‌ها
+            # در TSETMC با «ك» عربی است و بدون این، تطبیق شکست می‌خورد
+            if ins and (_fa_norm(name) in _fa_norm(nm) or _fa_norm(nm) in _fa_norm(name)):
                 _ins_cache_put(cf, cache, name, ins)
                 return ins
     except Exception:

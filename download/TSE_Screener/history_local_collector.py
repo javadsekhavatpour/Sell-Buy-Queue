@@ -216,6 +216,50 @@ def upsert_rows(con: sqlite3.Connection, symbol: str, ins_code: str,
     return new, updated
 
 
+def _fa_norm(s: str) -> str:
+    """یکسان‌سازی ك/ک و ي/ی — عنوان رسمی برخی نمادها (مثل اسیاتك) در TSETMC
+    با نویسهٔ عربی است و بدون این، تطبیق نام در جستجو شکست می‌خورد."""
+    return ((s or "").replace("ي", "ی").replace("ك", "ک").replace("ة", "ه")
+            .replace("\u200c", "").strip().lower())
+
+
+def _resolve_ins_online(name: str, codes: dict[str, str]) -> str:
+    """کد نماد نامعلوم: کش ins_codes.json → جستجوی آنلاین TSETMC (خواست کاربر:
+    به‌جای «در symbols.json نیست»، خودش آنلاین از TSE پیدا کند)."""
+    cf = HERE / "data" / "ins_codes.json"
+    try:
+        cache = json.loads(cf.read_text(encoding="utf-8")) if cf.exists() else {}
+        hit = cache.get(name)
+        if hit and hit.get("ins_code"):
+            return str(hit["ins_code"])
+    except Exception:
+        cache = {}
+    try:
+        import urllib.request as _ur
+        import urllib.parse as _up
+        url = ("https://searchapi.tsetmc.com/api/Search/GetSecuritiesSearch"
+               f"?sai=0&ftrt=0&t=0&q={_up.quote(name)}")
+        req = _ur.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with _ur.urlopen(req, timeout=10) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        for it in (d.get("instrumentList") or d.get("data") or []):
+            ins = str(it.get("insCode") or it.get("inscode") or "")
+            nm = str(it.get("lVal18AFC") or it.get("lVal18")
+                     or it.get("lVal30") or it.get("title") or "")
+            if ins and (_fa_norm(name) in _fa_norm(nm) or _fa_norm(nm) in _fa_norm(name)):
+                try:
+                    cache[name] = {"ins_code": ins}
+                    cf.parent.mkdir(parents=True, exist_ok=True)
+                    cf.write_text(json.dumps(cache, ensure_ascii=False, indent=1),
+                                  encoding="utf-8")
+                except OSError:
+                    pass
+                return ins
+    except Exception:
+        pass
+    return codes.get(name, "")
+
+
 def load_ins_codes() -> dict[str, str]:
     cfg = HERE / "config" / "symbols.json"
     try:
@@ -265,10 +309,18 @@ def collect(root: Path, folder: str | None = None,
             log.append(f"✗ {name}: نماد تشخیص داده نشد")
             continue
         if sym not in codes:
-            per_file.append({"file": name, "symbol": sym, "ok": False,
-                             "error": "نماد در symbols.json نیست — نادیده گرفته شد"})
-            log.append(f"⚠ {name}: نماد «{sym}» در بانک نیست — نادیده گرفته شد")
-            continue
+            # در symbols.json نیست → کش/جستجوی آنلاین TSETMC (خواست کاربر)
+            online = _resolve_ins_online(sym, codes)
+            if online:
+                codes[sym] = online
+                log.append(f"↻ {name}: نماد «{sym}» بیرون از symbols.json — "
+                           f"کد نماد آنلاین پیدا شد ({online})")
+            else:
+                per_file.append({"file": name, "symbol": sym, "ok": False,
+                                 "error": "کد نماد در symbols.json/کش/جستجوی آنلاین "
+                                          "پیدا نشد — نادیده گرفته شد"})
+                log.append(f"⚠ {name}: نماد «{sym}» کد نمادش پیدا نشد — نادیده گرفته شد")
+                continue
         n_new, n_upd = upsert_rows(con, sym, codes[sym], rows)
         total_new += n_new
         total_upd += n_upd
