@@ -1281,7 +1281,14 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     w = exp.TREND_WINDOW_DEFAULT
                 w = min(max(w, 3), 100)
-                payload = exp.build_payload(self.root, trend_window=w)
+                # «n روز قبل» دیده‌بان لایو — ?days_back=1..30 (پیش‌فرض ۱ = جلسهٔ قبل):
+                # روزِ مبنا برای گروه «جلسهٔ قبل» = چندمین جلسهٔ قبل از امروز
+                try:
+                    db_ = int(urllib.parse.parse_qs(qs).get("days_back", [1])[0])
+                except ValueError:
+                    db_ = 1
+                db_ = min(max(db_, 1), 30)
+                payload = exp.build_payload(self.root, trend_window=w, days_back=db_)
                 payload["live"] = True
                 try:
                     save_history(payload, self.root)  # بایگانی محاسبات — خرابی‌اش سرویس را قطع نمی‌کند

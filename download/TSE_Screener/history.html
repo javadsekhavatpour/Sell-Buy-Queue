@@ -65,6 +65,14 @@
   #hchooser h3{display:flex;gap:6px;align-items:center;margin:0 0 8px;
                font-size:12.5px}
   #hchooser .mini-b{padding:3px 8px;font-size:11px;border-radius:7px}
+  /* باکس جستجوی ستون + ردیف پریست‌ها — هم‌سانی با دیده‌بان لایو؛ مدیریت
+     پیش‌فرض‌ها داخل همین مودال (جایگزین داشبورد جدایی «پیش‌فرض‌ها») */
+  #hchooser .csearch{flex:1;min-width:120px;border:1px solid var(--line);
+                     border-radius:6px;padding:4px 8px;font:inherit;background:var(--panel)}
+  #hchooser .cm-prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+                     margin:0 2px 10px;padding-top:8px;border-top:1px dashed var(--line)}
+  #hchooser .cm-prow select{flex:1;min-width:130px;border:1px solid var(--line);
+                            border-radius:6px;padding:4px 8px;font:inherit;background:var(--panel)}
   #hcols-list label{display:flex;gap:7px;align-items:center;padding:3px 2px;
                     font-size:12px;cursor:pointer;user-select:none}
   #hcols-list input{accent-color:var(--hdr)}
@@ -100,7 +108,6 @@
   <button class="btn" id="btn-collect-pf" title="سابقهٔ روزانهٔ نمادهای پرتفوی را از TSETMC می‌گیرد و در بانک سابقه می‌ریزد — بعد از آن همهٔ نمادهای پرتفوی در همین داشبورد با ⭐ ظاهر می‌شوند">⬇ سابقهٔ پرتفوی</button>
   <button class="btn" id="btn-xlsx" title="گزارش اکسل با ستون‌های انتخابی — نماد انتخابی یا همهٔ نمادها">⬇ گزارش اکسل</button>
   <button class="btn" id="btn-hrules" title="داشبورد شروط — گروه ۱ «مقدار ستون» و گروه ۲ «مقایسه ۲ ستونی» (فیلد±عمل±عدد قیاس فیلد±عمل±عدد)؛ روی سطرهای همین جدول سنجیده می‌شود — تعریف‌ها مشترک با دیده‌بان لایو">⚡ شروط</button>
-  <button class="btn" id="btn-hpresets" title="داشبورد «پیش‌فرض‌ها» — مجموعه‌ستون با عنوان دلخواه؛ تیکِ گروه = همهٔ فیلدهای گروه؛ تعریف‌ها مشترک با دیده‌بان لایو">🎛 پیش‌فرض‌ها</button>
   <button class="btn" id="btn-hpf" title="پرتفوی — نماد + درصد وزنی؛ ترتیب نمادها در جدول بر اساس وزن نزولی؛ تعریف مشترک با دیده‌بان لایو">💼 پرتفوی</button>
   <button class="btn" id="btn-hcols" title="افزودن/حذف ستون‌های جدول — انتخاب در همین مرورگر ذخیره می‌شود">ستون‌ها ▾</button>
   <label title="تعداد روزهای بایگانی در portfoli_history — حداقل ۳۰ تا ۹۰ روز">بازهٔ بایگانی (روز):
@@ -117,12 +124,22 @@
 </div>
 <div id="hchooser">
   <h3><span>انتخاب ستون‌ها</span>
+    <input class="csearch" id="hcol-search" type="search" placeholder="جستجوی ستون…">
     <span id="hcols-count" style="font-size:10.5px;color:var(--mut)"></span>
     <button class="mini-b btn" id="hcols-all">همه</button>
     <button class="mini-b btn" id="hcols-none">هیچ</button>
     <button class="mini-b btn" id="hcols-def">پیش‌فرض</button>
     <button class="mini-b btn" id="hcols-back" title="بستن همین پنجره و بازگشت">↩ بازگشت</button>
     <button class="mini-b btn" id="hcols-close">✕</button></h3>
+  <!-- ردیف پریست‌ها — درخواست کاربر ۱۴۰۵-۰۹-۰۹: مدیریت پیش‌فرض‌ها زیر باکس
+       جستجوی ستون (اعمال/ذخیره/ویرایش/حذف) تا داشبورد جدایی لازم نباشد -->
+  <div class="cm-prow">
+    <select id="col-preset-sel" title="پریست‌های ذخیره‌شدهٔ ستون‌ها — بین همهٔ داشبوردها مشترک است"><option value="">پریست‌ها…</option></select>
+    <button class="mini-b btn" id="col-preset-apply" title="ستون‌های پریست انتخاب‌شده را روی همین جدول اعمال می‌کند — ستون‌های هم‌مفهوم بین صفحات خودکار نگاشت می‌شوند">✔ اعمال</button>
+    <button class="mini-b btn" id="col-preset-save" title="ستون‌های نمایانِ فعلی جدول با عنوان دلخواه ذخیره می‌شود">💾 ذخیره</button>
+    <button class="mini-b btn" id="col-preset-edit" title="پریست انتخاب‌شده با ستون‌های فعلی جدول به‌روزرسانی می‌شود (عنوان هم قابل تغییر است)">✏️ ویرایش</button>
+    <button class="mini-b btn" id="col-preset-del" title="حذف پریست انتخاب‌شده">🗑 حذف</button>
+  </div>
   <div id="hcols-list"></div>
 </div>
 <div class="status" id="st">در حال بارگذاری…</div>
@@ -149,20 +166,20 @@
 const HCOLS = [
   ["close_price", "قیمت پایانی"], ["pct_close", "٪ نوسان پایانی"],
   ["flow_rial", "ورود پول (ریال)"],
-  ["flow_avg5_rial", "میانگین وزنی ۵ روزه ورود پول (ریال)"],
-  ["flow_avg10_rial", "میانگین وزنی ۱۰ روزه ورود پول (ریال)"],
-  ["flow_avg20_rial", "میانگین وزنی ۲۰ روزه ورود پول (ریال)"],
-  ["flow_avg30_rial", "میانگین وزنی ۳۰ روزه ورود پول (ریال)"],
+  ["flow_avg5_rial", "میانگین ۵ روزه ورود پول (ریال)"],
+  ["flow_avg10_rial", "میانگین ۱۰ روزه ورود پول (ریال)"],
+  ["flow_avg20_rial", "میانگین ۲۰ روزه ورود پول (ریال)"],
+  ["flow_avg30_rial", "میانگین ۳۰ روزه ورود پول (ریال)"],
   ["trade_volume", "حجم روز"],
-  ["vol_avg5", "میانگین وزنی ۵ روزه حجم (سهم)"],
-  ["vol_avg10", "میانگین وزنی ۱۰ روزه حجم (سهم)"],
-  ["vol_avg20", "میانگین وزنی ۲۰ روزه حجم (سهم)"],
-  ["vol_avg30", "میانگین وزنی ۳۰ روزه حجم (سهم)"],
+  ["vol_avg5", "میانگین ۵ روزه حجم (سهم)"],
+  ["vol_avg10", "میانگین ۱۰ روزه حجم (سهم)"],
+  ["vol_avg20", "میانگین ۲۰ روزه حجم (سهم)"],
+  ["vol_avg30", "میانگین ۳۰ روزه حجم (سهم)"],
   ["buy_power", "قدرت خرید روز"],
-  ["buy_power_avg5", "میانگین وزنی قدرت خرید ۵ روز"],
-  ["buy_power_avg10", "میانگین وزنی قدرت خرید ۱۰ روز"],
-  ["buy_power_avg20", "میانگین وزنی قدرت خرید ۲۰ روز"],
-  ["buy_power_avg30", "میانگین وزنی قدرت خرید ۳۰ روز"],
+  ["buy_power_avg5", "میانگین قدرت خرید ۵ روز"],
+  ["buy_power_avg10", "میانگین قدرت خرید ۱۰ روز"],
+  ["buy_power_avg20", "میانگین قدرت خرید ۲۰ روز"],
+  ["buy_power_avg30", "میانگین قدرت خرید ۳۰ روز"],
   ["bs_count_ratio", "تعداد خریدار به فروشنده"],
   ["real_buy_pct", "درصد خرید حقیقی از کل معاملات"],
   ["reaction_pct", "واکنش قیمت (٪)"],
@@ -199,10 +216,10 @@ const HCOLS = [
   ["per_capita_diff", "اختلاف سرانه خرید و فروش حقیقی"],
   ["real_value_diff", "تفاوت ارزش خرید و فروش حقیقی"],
   ["legal_value_diff", "تفاوت ارزش خرید و فروش حقوقی"],
-  ["val_avg5", "میانگین وزنی ۵ روزه ارزش معاملات"],
-  ["val_avg10", "میانگین وزنی ۱۰ روزه ارزش معاملات"],
-  ["val_avg20", "میانگین وزنی ۲۰ روزه ارزش معاملات"],
-  ["val_avg30", "میانگین وزنی ۳۰ روزه ارزش معاملات"],
+  ["val_avg5", "میانگین ۵ روزه ارزش معاملات"],
+  ["val_avg10", "میانگین ۱۰ روزه ارزش معاملات"],
+  ["val_avg20", "میانگین ۲۰ روزه ارزش معاملات"],
+  ["val_avg30", "میانگین ۳۰ روزه ارزش معاملات"],
   /* «جلسهٔ قبل» — مقدار روز قبلِ همان نماد (سرور از ردیف قبلی می‌سازد) —
      پریست «پیش‌فرض ۱» بدون هیچ ردشدنی در سابقه اعمال می‌شود */
   ["hist_buyer_power", "جلسهٔ قبل: قدرت خرید سرانه (حقیقی)"],
@@ -286,11 +303,55 @@ function buildHChooser(){
   document.getElementById("hcols-list").innerHTML = reg.map(f => {
     const has = f.en in HFA;
     return `<label${has ? "" : ' style="opacity:.45"'}` +
+      ` data-lbl="${f.fa} ${f.en}"` +
       ` title="${has ? f.fa : f.fa + " — در سابقهٔ روزانه داده ندارد؛ در دیده‌بان لایو کار می‌کند"}">` +
       `<input type="checkbox" value="${f.en}"${has && visible.includes(f.en) ? " checked" : ""}${has ? "" : " disabled"}> ${f.fa}</label>`;
   }).join("");
   document.querySelectorAll("#hcols-list input").forEach(cb => cb.onchange = applyHCols);
 }
+/* جستجوی ستون — هم‌سانی با دیده‌بان لایو (فیلتر برچسب فیلدها) */
+function normH(s){ return String(s || "").replace(/ي/g, "ی").replace(/ك/g, "ک").trim(); }
+document.getElementById("hcol-search").addEventListener("input", e => {
+  const q = normH(e.target.value);
+  document.querySelectorAll("#hcols-list label").forEach(l =>
+    l.style.display = !q || normH(l.dataset.lbl).includes(q) ? "" : "none");
+});
+/* ردیف پریست‌ها در مودال ستون‌ها — جایگزین داشبورد جدایی «پیش‌فرض‌ها»
+   (درخواست کاربر ۱۴۰۵-۰۹-۰۹): اعمال/ذخیره/ویرایش/حذف روی پریست‌های مشترک */
+function refreshColPresetSel(){
+  const sel = document.getElementById("col-preset-sel");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">پریست‌ها…</option>` +
+    DashPanels.presetsList().map(p =>
+      `<option value="${p.id}">${p.title} (${p.cols.length} ستون)</option>`).join("");
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+document.getElementById("col-preset-apply").addEventListener("click", () => {
+  const id = document.getElementById("col-preset-sel").value;
+  if (!id){ alert("اول یک پریست از فهرست انتخاب کنید"); return; }
+  DashPanels.applyPreset(id);
+});
+document.getElementById("col-preset-save").addEventListener("click", () => {
+  const t = prompt("عنوان پریست (ستون‌های نمایانِ فعلی جدول ذخیره می‌شود):", "پیش‌فرض من");
+  if (t === null) return;
+  const id = DashPanels.saveColPreset(t, DashPanels.currentCols());
+  if (id) refreshColPresetSel();
+});
+document.getElementById("col-preset-edit").addEventListener("click", () => {
+  const sel = document.getElementById("col-preset-sel");
+  const p = DashPanels.presetsList().find(x => String(x.id) === sel.value);
+  if (!p){ alert("اول یک پریست از فهرست انتخاب کنید"); return; }
+  const t = prompt("عنوان پریست (می‌توانید همان را نگه دارید) — ستون‌های فعلی جدول جایگزین ستون‌های پریست می‌شود:", p.title);
+  if (t === null) return;
+  if (DashPanels.updateColPreset(sel.value, DashPanels.currentCols(), t)) refreshColPresetSel();
+});
+document.getElementById("col-preset-del").addEventListener("click", () => {
+  const id = document.getElementById("col-preset-sel").value;
+  if (!id){ alert("اول یک پریست از فهرست انتخاب کنید"); return; }
+  if (DashPanels.deleteColPreset(id)) refreshColPresetSel();
+});
+refreshColPresetSel();
 function applyHCols(){
   visible = [...document.querySelectorAll("#hcols-list input:checked")].map(x => x.value);
   if (!visible.length) visible = HDEF.slice();
@@ -512,84 +573,79 @@ document.getElementById("btn-collect").onclick = async () => {
    صفحه = تغییر نسبت به سطر روز قبلِ همان نماد (prevOf). تعریف‌ها در localStorage
    مشترک‌اند — شرطی که در دیده‌بان لایو ساخته شده اینجا هم دیده و سنجیده می‌شود. */
 const HFIELDS = [
-  {en: "close_price",    fa: "قیمت پایانی", group: "قیمت"},
-  {en: "pct_close",      fa: "٪ نوسان پایانی", group: "قیمت"},
-  {en: "flow_rial",      fa: "ورود پول (ریال)", group: "ورود پول"},
-  {en: "flow_avg5_rial", fa: "میانگین ۵ روزه ورود پول", group: "ورود پول"},
-  {en: "flow_avg10_rial", fa: "میانگین ۱۰ روزه ورود پول", group: "ورود پول"},
-  {en: "flow_avg20_rial", fa: "میانگین ۲۰ روزه ورود پول", group: "ورود پول"},
-  {en: "flow_avg30_rial", fa: "میانگین ۳۰ روزه ورود پول", group: "ورود پول"},
-  {en: "trade_volume",   fa: "حجم روز", group: "حجم"},
-  {en: "vol_avg5",  fa: "میانگین ۵ روزه حجم", group: "حجم"},
-  {en: "vol_avg10", fa: "میانگین ۱۰ روزه حجم", group: "حجم"},
-  {en: "vol_avg20", fa: "میانگین ۲۰ روزه حجم", group: "حجم"},
-  {en: "vol_avg30", fa: "میانگین ۳۰ روزه حجم", group: "حجم"},
-  {en: "buy_power",      fa: "قدرت خرید روز", group: "قدرت خرید"},
-  {en: "buy_power_avg5",  fa: "میانگین قدرت خرید ۵ روز", group: "قدرت خرید"},
-  {en: "buy_power_avg10", fa: "میانگین قدرت خرید ۱۰ روز", group: "قدرت خرید"},
-  {en: "buy_power_avg20", fa: "میانگین قدرت خرید ۲۰ روز", group: "قدرت خرید"},
-  {en: "buy_power_avg30", fa: "میانگین قدرت خرید ۳۰ روز", group: "قدرت خرید"},
-  {en: "bs_count_ratio", fa: "تعداد خریدار به فروشنده", group: "سایر"},
-  {en: "real_buy_pct",   fa: "درصد خرید حقیقی از کل", group: "سایر"},
-  {en: "reaction_pct",   fa: "واکنش قیمت (٪)", group: "سایر"},
-  /* همان ۵ ستون جاافتاده — دروپ‌داون داشبورد شروط هم لیست کامل داشته باشد
-     (درخواست کاربر: «همان تعداد هم در داشبورد شرط نمایش داده شود») */
-  {en: "money_flow_pct", fa: "درصد ورود پول از کل معاملات", group: "ورود پول"},
-  {en: "mf5_pct",        fa: "ورود پول نسبت به میانگین ۵ روزه (٪)", group: "ورود پول"},
-  {en: "mf30_pct",       fa: "ورود پول نسبت به میانگین ۳۰ روزه (٪)", group: "ورود پول"},
-  {en: "vol5_pct",       fa: "حجم نسبت به میانگین ۵ روزه (٪)", group: "حجم"},
-  {en: "vol30_pct",      fa: "حجم نسبت به میانگین ۳۰ روزه (٪)", group: "حجم"},
-  /* فیلدهای هم‌نام دیده‌بان لایو (رجیستری واحد داشبوردها) — سرور از بانک خام
-     TSETMC می‌سازد؛ نام فارسی‌ها عین GROUPS دیده‌بان است تا پریست/شرطِ
-     ساخته‌شده در هر داشبورد در دیگری هم عیناً کار کند */
-  {en: "last_price",        fa: "آخرین قیمت", group: "قیمت‌ها"},
-  {en: "open_price",        fa: "اولین قیمت", group: "قیمت‌ها"},
-  {en: "yesterday_price",   fa: "قیمت دیروز", group: "قیمت‌ها"},
-  {en: "daily_high",        fa: "بالاترین روز", group: "قیمت‌ها"},
-  {en: "daily_low",         fa: "پایین‌ترین روز", group: "قیمت‌ها"},
-  {en: "min_allowed_price", fa: "کف مجاز", group: "قیمت‌ها"},
-  {en: "max_allowed_price", fa: "سقف مجاز", group: "قیمت‌ها"},
-  {en: "pct_last",          fa: "٪ نوسان لحظه‌ای", group: "قیمت‌ها"},
-  {en: "total_value",       fa: "ارزش کل", group: "مجموع‌ها"},
-  {en: "total_count",       fa: "تعداد معامله کل", group: "مجموع‌ها"},
-  {en: "total_volume",      fa: "حجم کل", group: "حجم"},
-  {en: "real_buy_count",    fa: "تعداد خریدار حقیقی", group: "حقیقی و حقوقی"},
-  {en: "real_sell_count",   fa: "تعداد فروشنده حقیقی", group: "حقیقی و حقوقی"},
-  {en: "legal_buy_count",   fa: "تعداد خریدار حقوقی", group: "حقیقی و حقوقی"},
-  {en: "legal_sell_count",  fa: "تعداد فروشنده حقوقی", group: "حقیقی و حقوقی"},
-  {en: "real_buy_volume",   fa: "حجم خرید حقیقی", group: "حقیقی و حقوقی"},
-  {en: "real_sell_volume",  fa: "حجم فروش حقیقی", group: "حقیقی و حقوقی"},
-  {en: "real_buy_value",    fa: "ارزش خرید حقیقی", group: "حقیقی و حقوقی"},
-  {en: "real_sell_value",   fa: "ارزش فروش حقیقی", group: "حقیقی و حقوقی"},
-  {en: "legal_buy_value",   fa: "ارزش خرید حقوقی", group: "حقیقی و حقوقی"},
-  {en: "legal_sell_value",  fa: "ارزش فروش حقوقی", group: "حقیقی و حقوقی"},
-  {en: "per_capita_buy_real",  fa: "سرانه خرید", group: "سرانه و قدرت خرید"},
-  {en: "per_capita_sell_real", fa: "سرانه فروش", group: "سرانه و قدرت خرید"},
-  {en: "buyer_power",          fa: "قدرت خرید سرانه (حقیقی)", group: "سرانه و قدرت خرید"},
-  {en: "buyer_power_count",    fa: "قدرت خرید تعداد (حقیقی)", group: "سرانه و قدرت خرید"},
-  {en: "real_money_flow",      fa: "ورود/خروج پول حقیقی", group: "ورود پول"},
-  {en: "real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "ورود پول"},
-  {en: "money_flow_ratio_pct",  fa: "نسبت ورود پول ٪", group: "ورود پول"},
-  {en: "mf_ratio_5d_pct",       fa: "نسبت ۵ روزه ورود پول ٪", group: "ورود پول"},
-  {en: "mf_ratio_30d_pct",      fa: "نسبت ۳۰ روزه ورود پول ٪", group: "ورود پول"},
-  {en: "volume_ratio_5d_pct",   fa: "نسبت ۵ روزه حجم ٪", group: "حجم"},
-  {en: "volume_ratio_30d_pct",  fa: "نسبت ۳۰ روزه حجم ٪", group: "حجم"},
-  {en: "buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "سایر"},
-  {en: "code_diff",         fa: "اختلاف کدهای خرید و فروش حقیقی", group: "سایر"},
-  {en: "per_capita_diff",   fa: "اختلاف سرانه خرید و فروش حقیقی", group: "سایر"},
-  {en: "real_value_diff",   fa: "تفاوت ارزش خرید و فروش حقیقی", group: "سایر"},
-  {en: "legal_value_diff",  fa: "تفاوت ارزش خرید و فروش حقوقی", group: "سایر"},
-  {en: "val_avg5",  fa: "میانگین ۵ روزه ارزش معاملات", group: "میانگین‌ها"},
-  {en: "val_avg10", fa: "میانگین ۱۰ روزه ارزش معاملات", group: "میانگین‌ها"},
-  {en: "val_avg20", fa: "میانگین ۲۰ روزه ارزش معاملات", group: "میانگین‌ها"},
-  {en: "val_avg30", fa: "میانگین ۳۰ روزه ارزش معاملات", group: "میانگین‌ها"},
-  {en: "hist_buyer_power",          fa: "قدرت خرید سرانه (حقیقی)", group: "جلسهٔ قبل"},
-  {en: "hist_per_capita_buy_real",  fa: "سرانه خرید", group: "جلسهٔ قبل"},
+  {en: "close_price", fa: "قیمت پایانی", group: "معاملات"},
+  {en: "pct_close", fa: "٪ نوسان پایانی", group: "معاملات"},
+  {en: "last_price", fa: "آخرین قیمت", group: "معاملات"},
+  {en: "open_price", fa: "اولین قیمت", group: "معاملات"},
+  {en: "yesterday_price", fa: "قیمت دیروز", group: "معاملات"},
+  {en: "daily_high", fa: "بالاترین روز", group: "معاملات"},
+  {en: "daily_low", fa: "پایین‌ترین روز", group: "معاملات"},
+  {en: "min_allowed_price", fa: "کف مجاز", group: "معاملات"},
+  {en: "max_allowed_price", fa: "سقف مجاز", group: "معاملات"},
+  {en: "pct_last", fa: "٪ نوسان لحظه‌ای", group: "معاملات"},
+  {en: "total_value", fa: "ارزش کل", group: "معاملات"},
+  {en: "total_count", fa: "تعداد معامله کل", group: "معاملات"},
+  {en: "total_volume", fa: "حجم کل", group: "معاملات"},
+  {en: "trade_volume", fa: "حجم روز", group: "معاملات"},
+  {en: "real_buy_count", fa: "تعداد خریدار حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_count", fa: "تعداد فروشنده حقیقی", group: "حقیقی/حقوقی"},
+  {en: "legal_buy_count", fa: "تعداد خریدار حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_sell_count", fa: "تعداد فروشنده حقوقی", group: "حقیقی/حقوقی"},
+  {en: "real_buy_volume", fa: "حجم خرید حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_volume", fa: "حجم فروش حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_buy_value", fa: "ارزش خرید حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_value", fa: "ارزش فروش حقیقی", group: "حقیقی/حقوقی"},
+  {en: "legal_buy_value", fa: "ارزش خرید حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_sell_value", fa: "ارزش فروش حقوقی", group: "حقیقی/حقوقی"},
+  {en: "per_capita_buy_real", fa: "سرانه خرید", group: "شاخص‌های مشتق"},
+  {en: "per_capita_sell_real", fa: "سرانه فروش", group: "شاخص‌های مشتق"},
+  {en: "buyer_power", fa: "قدرت خرید سرانه (حقیقی)", group: "شاخص‌های مشتق"},
+  {en: "buyer_power_count", fa: "قدرت خرید تعداد (حقیقی)", group: "شاخص‌های مشتق"},
+  {en: "real_money_flow", fa: "ورود/خروج پول حقیقی", group: "شاخص‌های مشتق"},
+  {en: "flow_rial", fa: "ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "شاخص‌های مشتق"},
+  {en: "money_flow_ratio_pct", fa: "نسبت ورود پول ٪", group: "شاخص‌های مشتق"},
+  {en: "mf_ratio_5d_pct", fa: "نسبت ۵ روزه ورود پول ٪", group: "شاخص‌های مشتق"},
+  {en: "mf_ratio_30d_pct", fa: "نسبت ۳۰ روزه ورود پول ٪", group: "شاخص‌های مشتق"},
+  {en: "volume_ratio_5d_pct", fa: "نسبت ۵ روزه حجم ٪", group: "شاخص‌های مشتق"},
+  {en: "volume_ratio_30d_pct", fa: "نسبت ۳۰ روزه حجم ٪", group: "شاخص‌های مشتق"},
+  {en: "money_flow_pct", fa: "درصد ورود پول از کل معاملات", group: "شاخص‌های مشتق"},
+  {en: "mf5_pct", fa: "ورود پول نسبت به میانگین ۵ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "mf30_pct", fa: "ورود پول نسبت به میانگین ۳۰ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "vol5_pct", fa: "حجم نسبت به میانگین ۵ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "vol30_pct", fa: "حجم نسبت به میانگین ۳۰ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "buy_power", fa: "قدرت خرید روز", group: "شاخص‌های مشتق"},
+  {en: "bs_count_ratio", fa: "تعداد خریدار به فروشنده", group: "شاخص‌های مشتق"},
+  {en: "real_buy_pct", fa: "درصد خرید حقیقی از کل", group: "شاخص‌های مشتق"},
+  {en: "reaction_pct", fa: "واکنش قیمت (٪)", group: "شاخص‌های مشتق"},
+  {en: "buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "شاخص‌های مشتق"},
+  {en: "code_diff", fa: "اختلاف کدهای خرید و فروش حقیقی", group: "شاخص‌های مشتق"},
+  {en: "per_capita_diff", fa: "اختلاف سرانه خرید و فروش حقیقی", group: "شاخص‌های مشتق"},
+  {en: "real_value_diff", fa: "تفاوت ارزش خرید و فروش حقیقی", group: "شاخص‌های مشتق"},
+  {en: "legal_value_diff", fa: "تفاوت ارزش خرید و فروش حقوقی", group: "شاخص‌های مشتق"},
+  {en: "flow_avg5_rial", fa: "میانگین ۵ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "flow_avg10_rial", fa: "میانگین ۱۰ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "flow_avg20_rial", fa: "میانگین ۲۰ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "flow_avg30_rial", fa: "میانگین ۳۰ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg5", fa: "میانگین ۵ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg10", fa: "میانگین ۱۰ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg20", fa: "میانگین ۲۰ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg30", fa: "میانگین ۳۰ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "val_avg5", fa: "میانگین ۵ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "val_avg10", fa: "میانگین ۱۰ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "val_avg20", fa: "میانگین ۲۰ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "val_avg30", fa: "میانگین ۳۰ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg5", fa: "میانگین قدرت خرید ۵ روز", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg10", fa: "میانگین قدرت خرید ۱۰ روز", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg20", fa: "میانگین قدرت خرید ۲۰ روز", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg30", fa: "میانگین قدرت خرید ۳۰ روز", group: "شاخص‌های مشتق"},
+  {en: "hist_buyer_power", fa: "قدرت خرید سرانه (حقیقی)", group: "جلسهٔ قبل"},
+  {en: "hist_per_capita_buy_real", fa: "سرانه خرید", group: "جلسهٔ قبل"},
   {en: "hist_per_capita_sell_real", fa: "سرانه فروش", group: "جلسهٔ قبل"},
-  {en: "hist_real_money_flow",      fa: "ورود/خروج پول حقیقی", group: "جلسهٔ قبل"},
-  {en: "hist_real_buy_count",       fa: "تعداد خریدار حقیقی", group: "جلسهٔ قبل"},
-  {en: "hist_real_sell_count",      fa: "تعداد فروشنده حقیقی", group: "جلسهٔ قبل"},
-  {en: "hist_total_volume",         fa: "حجم کل", group: "جلسهٔ قبل"},
+  {en: "hist_real_money_flow", fa: "ورود/خروج پول حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_real_buy_count", fa: "تعداد خریدار حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_real_sell_count", fa: "تعداد فروشنده حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_total_volume", fa: "حجم کل", group: "جلسهٔ قبل"},
 ];
 let prevOf = new WeakMap();   // هر سطر روز → سطر روز قبل همان نماد (قدیم→جدید)
 function buildPrevIndex(){
@@ -616,7 +672,7 @@ DashPanels.init({
     localStorage.setItem(LS_HCOLS, JSON.stringify(visible));
     buildHHead(); render();
   },
-  onChange: () => { render(); },
+  onChange: () => { render(); refreshColPresetSel(); },
   cols: () => visible.slice(),   // برای «📥 ستون‌های فعلیِ جدول» در ویرایش پریست
   symbols: () => DATA ? DATA.symbols.map(s => s.name) : [],
   apiBase: "",   // همان‌مبدأ — پرتفوی/شروط/پریست‌ها با data/ui_state.json سرور همگام می‌مانند
@@ -627,7 +683,6 @@ DashPanels.init({
    دکمه‌ها ظاهر نمی‌شدند — عامل «کار نکردن پیش‌فرض‌ها در این داشبورد». */
 DashPanels.mountPresetBar("#pf-preset-btns");
 document.getElementById("btn-hrules").onclick = () => DashPanels.open("rules");
-document.getElementById("btn-hpresets").onclick = () => DashPanels.open("presets");
 document.getElementById("btn-hpf").onclick = () => DashPanels.open("pf");
 /* n روز قبل — درخواست کاربر: دیفالت ۱ (آخرین تاریخ + روز قبل تا مقایسه ممکن
    باشد)، ۰ = فقط آخرین دادهٔ هر نماد، n = آخرین + n روز قبل؛ انتخاب در همین

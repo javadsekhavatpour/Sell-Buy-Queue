@@ -469,8 +469,11 @@ def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
 _DAILY_STATS_CACHE: dict = {}
 
 
-def _daily_stats(db_path: Path, today: str | None, symbol: str | None = None) -> dict:
-    """کش دور _daily_stats_impl — نتایج میانگین‌های چندروزه per (نماد، تاریخ) ثابت‌اند."""
+def _daily_stats(db_path: Path, today: str | None, symbol: str | None = None,
+                 days_back: int = 1) -> dict:
+    """کش دور _daily_stats_impl — نتایج میانگین‌های چندروزه per (نماد، تاریخ) ثابت‌اند؛
+    days_back («n روز قبل» دیده‌بان — روزِ مبنا = چندمین جلسهٔ قبل از امروز)
+    هم بخشی از کلید کش است چون خروجی basis را عوض می‌کند."""
     if symbol is None:
         symbol = db_path.stem.removeprefix("raw_")
     hdb = db_path.parent / "history.sqlite"
@@ -479,16 +482,17 @@ def _daily_stats(db_path: Path, today: str | None, symbol: str | None = None) ->
                     for p in (db_path, hdb) if p.exists())
     except OSError:
         sig = None
-    key = (str(db_path), str(today), str(symbol))
+    key = (str(db_path), str(today), str(symbol), max(1, int(days_back or 1)))
     hit = _DAILY_STATS_CACHE.get(key)
     if hit and hit[0] == sig:
         return hit[1]
-    out = _daily_stats_impl(db_path, today, symbol)
+    out = _daily_stats_impl(db_path, today, symbol, days_back=days_back)
     _DAILY_STATS_CACHE[key] = (sig, out)
     return out
 
 
-def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = None) -> dict:
+def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = None,
+                      days_back: int = 1) -> dict:
     """میانگین‌های وزنی ۵/۱۰/۲۰/۳۰ روزه — جمع تجمیعی اجزا روی پنجرهٔ روزهای قبل
     (نه میانگین سادهٔ مقادیر روزانه):
 
@@ -503,6 +507,10 @@ def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = Non
     """
     if symbol is None:
         symbol = db_path.stem.removeprefix("raw_")
+    # روزِ مبنا («n روز قبل» دیده‌بان — درخواست کاربر ۱۴۰۵-۰۹-۰۹): ۱ = جلسهٔ قبل،
+    # ۲ = دو جلسه قبل و…؛ میانگین‌ها همچنان تا امروز محاسبه می‌شوند (مبنای
+    # نسبت‌های ٪ سطر لایو) و فقط روزِ مبنا/مقادیر جلسهٔ قبل جابه‌جا می‌شود
+    bi = max(0, min(int(days_back or 1), 400)) - 1
     rows = None
     hdb = db_path.parent / "history.sqlite"
     if hdb != db_path and hdb.exists():
@@ -585,11 +593,13 @@ def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = Non
         "buy_power_avg10": _pow_w(10),
         "buy_power_avg20": _pow_w(20),
         "buy_power_avg30": _pow_w(30),
-        # جدیدترین جلسهٔ داخل میانگین‌ها = آخرین روزِ بانک قبل از سطر لایو —
-        # برای برچسب سطر دوم داشبورد لایو («میانگین‌های جلسهٔ قبل — تا …»)
-        "basis_date": rows[0]["date_jalali"] if rows else None,
-        # مقادیر ۸ فیلدِ جلسهٔ قبل برای سطر دوم داشبورد لایو (گروه «جلسهٔ قبل»)
-        "basis_vals": _basis_vals(rows[0], db_path, rows[1] if len(rows) > 1 else None) if rows else None,
+        # روزِ مبنا = «days_back»مین جلسهٔ قبل از سطر لایو (کنترل «n روز قبل»
+        # دیده‌بان لایو) — برای برچسب سطر دوم («جلسهٔ قبل — تا …»)
+        "basis_date": rows[bi]["date_jalali"] if len(rows) > bi else None,
+        # مقادیر جلسهٔ مبنا برای سطر دوم داشبورد لایو (گروه «جلسهٔ قبل»)
+        "basis_vals": (_basis_vals(rows[bi], db_path,
+                                   rows[bi + 1] if len(rows) > bi + 1 else None)
+                       if len(rows) > bi else None),
         "days": len(rows),
     }
 
@@ -976,7 +986,8 @@ def _session_trends(raw_db: Path, window: int = TREND_WINDOW_DEFAULT) -> dict:
     return out
 
 
-def _compute_row(row: dict, name: str, s: dict, root: Path, raw_db: Path, r) -> None:
+def _compute_row(row: dict, name: str, s: dict, root: Path, raw_db: Path, r,
+                 days_back: int = 1) -> None:
     """محاسبهٔ یک سطر داشبورد از نمونهٔ خام r — بین export و شبیه‌سازی (portfoli_sim) مشترک.
 
     row باید از قبل کلیدهای ALL_FIELDS را داشته باشد؛ این تابع مقادیر را پر می‌کند.
@@ -1094,7 +1105,8 @@ def _compute_row(row: dict, name: str, s: dict, root: Path, raw_db: Path, r) -> 
                 row["price_reaction_score"] = round((last_p - lo) / (hi - lo) * 100, 1)
 
     # شاخص‌های چندروزه — فرمول‌های فایل dashboard.xlsx، شیت dashboard
-    ds = _daily_stats(raw_db, str(g("date_jalali") or "") or None, name)
+    ds = _daily_stats(raw_db, str(g("date_jalali") or "") or None, name,
+                      days_back=days_back)
     # تاریخ مبنا برای سطر دوم داشبورد لایو («جلسهٔ قبل — تا …»)
     row["hist_basis_date"] = ds.get("basis_date")
     # مقادیر جلسهٔ قبلِ فیلدهای مقایسه‌ای (قیمت پایانی، ورود پول، …) برای سطر دوم
@@ -1234,10 +1246,13 @@ def _live_snapshot(name: str, ins_code: str) -> dict | None:
     return snap
 
 
-def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
+def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT,
+                  days_back: int = 1) -> dict:
     """ساخت payload کامل داشبورد از بانک‌های خام پروژهٔ root.
 
     trend_window — طول پنجرهٔ «نمونه‌های اخیر» برای روند ورود پول/قدرت خریدار.
+    days_back — «n روز قبل» دیده‌بان (کنترل نوار ابزار): روزِ مبنا برای گروه
+    «جلسهٔ قبل» = چندمین جلسهٔ معاملاتی قبل از امروز (دیفالت ۱ = جلسهٔ قبل).
     """
     root = Path(root)
     sym_path = root / "config" / "symbols.json"
@@ -1277,7 +1292,7 @@ def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
             if samples:
                 r = _merged_sample(samples, len(samples) - 1)
         if r is not None:
-            _compute_row(row, name, s, root, raw_db, r)
+            _compute_row(row, name, s, root, raw_db, r, days_back=days_back)
             try:
                 row.update(_session_trends(raw_db, trend_window))
             except sqlite3.Error:
@@ -1287,7 +1302,7 @@ def build_payload(root: Path, trend_window: int = TREND_WINDOW_DEFAULT) -> dict:
             # یک نمونهٔ لحظه‌ای مستقیم از لایو بگیر تا سطر کاملاً خالی نماند
             snap = _live_snapshot(name, str(s.get("ins_code", "")))
             if snap is not None:
-                _compute_row(row, name, s, root, raw_db, snap)
+                _compute_row(row, name, s, root, raw_db, snap, days_back=days_back)
                 row["data_status"] = "لحظه‌ای (بدون بانک خام)"   # روند جلسه ندارد
             else:
                 row["data_status"] = ("بدون بانک خام" if not raw_db.exists()

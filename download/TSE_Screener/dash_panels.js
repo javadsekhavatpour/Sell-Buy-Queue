@@ -1,21 +1,25 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    dash_panels.js — داشبورد مشترک مدیریت (درخواست کاربر ۱۴۰۵-۰۹-۰۸)
-   سه تب روی هر صفحهٔ جدول‌دار (دیده‌بان لایو، سابقهٔ نمادها و…):
+   دو تب روی هر صفحهٔ جدول‌دار (دیده‌بان لایو، سابقهٔ نمادها و…):
      ⚡ شروط      — گروه ۱ «مقدار ستون»: فیلد + مقدار/٪تغییر نسبت به جلسهٔ قبل + بیش/کمتر + آستانه
                    گروه ۲ «مقایسه ۲ ستونی»: (فیلد ±عمل ±عدد) قیاس (فیلد ±عمل ±عدد) با >/</=
-     🎛 پیش‌فرض‌ها — ساخت مجموعه‌ستون پیش‌فرض با عنوان دلخواه؛ تیکِ گروه = انتخاب همهٔ
-                   فیلدهای گروه، بعد حذفِ دستیِ تک‌فیلدها؛ ذخیره/اعمال/ویرایش — مشترک بین صفحات
      💼 پرتفوی   — تعریف نماد + درصد وزنی؛ جایگزین فهرست ثابت نمادها؛ ترتیب جداول =
                    وزن نزولی
+   مدیریت پریست‌های ستون از پنجرهٔ «انتخاب ستون‌ها»ی خودِ هر صفحه انجام می‌شود
+   (ردیف پریست: اعمال/ذخیره/ویرایش/حذف — درخواست کاربر ۱۴۰۵-۰۹-۰۹: «دیگه نیازی
+   نباشه داشبورد جدایی بعنوان داشبورد مدیریت پیش‌فرض داشته باشیم»)؛ تب
+   «🎛 پیش‌فرض‌ها» حذف شد — تعریف‌ها همچنان بین صفحات مشترک و با سرور همگام‌اند.
    قواعد/پریست‌ها/پرتفوی در localStorage مشترک ذخیره می‌شوند تا در همهٔ صفحات در
    دسترس باشند؛ فیلدهای هر صفحه را صاحبِ همان صفحه با init() می‌دهد. شرطی که
    فیلدش در صفحهٔ فعلی نیست، سنجیده نمی‌شود ولی از فهرست حذف نمی‌گردد.
    مصرف در صفحه:
      DashPanels.init({page, fields:[{en,fa,group}], num(r,en), hist(r,en),
                       rows(), applyCols(cols), onRules(), onPortfolio(), demo?})
-     DashPanels.open("rules"|"presets"|"pf") / toggle()
+     DashPanels.open("rules"|"pf") / toggle()
      DashPanels.rulesActive() / activeCount() / ruleHits(r) / rowHit(r,hits) / ruleText(ru)
      DashPanels.portfolio()  ← {items:[{name,weight}], only}
+     DashPanels.presetsList() / applyPreset(id) / saveColPreset(title, cols) /
+       updateColPreset(id, cols, title?) / deleteColPreset(id) / currentCols()
    ═══════════════════════════════════════════════════════════════════════════ */
 "use strict";
 (function(){
@@ -159,67 +163,68 @@ const REGISTRY = [
   {en: "symbol_status", fa: "وضعیت نماد", group: "وضعیت بازار"},
   {en: "data_status", fa: "وضعیت داده", group: "وضعیت بازار"},
   {en: "fetch_error", fa: "خطای دریافت", group: "وضعیت بازار"},
-  {en: "last_price", fa: "آخرین قیمت", group: "قیمت‌ها"},
-  {en: "close_price", fa: "قیمت پایانی", group: "قیمت‌ها"},
-  {en: "open_price", fa: "اولین قیمت", group: "قیمت‌ها"},
-  {en: "yesterday_price", fa: "قیمت دیروز", group: "قیمت‌ها"},
-  {en: "daily_high", fa: "بالاترین روز", group: "قیمت‌ها"},
-  {en: "daily_low", fa: "پایین‌ترین روز", group: "قیمت‌ها"},
-  {en: "min_allowed_price", fa: "کف مجاز", group: "قیمت‌ها"},
-  {en: "max_allowed_price", fa: "سقف مجاز", group: "قیمت‌ها"},
-  {en: "best_bid", fa: "بهترین خرید", group: "بهترین قیمت و مجموع"},
-  {en: "bid_volume", fa: "حجم خرید", group: "بهترین قیمت و مجموع"},
-  {en: "best_ask", fa: "بهترین فروش", group: "بهترین قیمت و مجموع"},
-  {en: "ask_volume", fa: "حجم فروش", group: "بهترین قیمت و مجموع"},
-  {en: "buy_order_count", fa: "تعداد سفارش خرید", group: "بهترین قیمت و مجموع"},
-  {en: "sell_order_count", fa: "تعداد سفارش فروش", group: "بهترین قیمت و مجموع"},
+  {en: "last_price", fa: "آخرین قیمت", group: "معاملات"},
+  {en: "close_price", fa: "قیمت پایانی", group: "معاملات"},
+  {en: "open_price", fa: "اولین قیمت", group: "معاملات"},
+  {en: "yesterday_price", fa: "قیمت دیروز", group: "معاملات"},
+  {en: "daily_high", fa: "بالاترین روز", group: "معاملات"},
+  {en: "daily_low", fa: "پایین‌ترین روز", group: "معاملات"},
+  {en: "min_allowed_price", fa: "کف مجاز", group: "معاملات"},
+  {en: "max_allowed_price", fa: "سقف مجاز", group: "معاملات"},
+  {en: "best_bid", fa: "بهترین خرید", group: "معاملات"},
+  {en: "bid_volume", fa: "حجم خرید", group: "معاملات"},
+  {en: "best_ask", fa: "بهترین فروش", group: "معاملات"},
+  {en: "ask_volume", fa: "حجم فروش", group: "معاملات"},
+  {en: "buy_order_count", fa: "تعداد سفارش خرید", group: "معاملات"},
+  {en: "sell_order_count", fa: "تعداد سفارش فروش", group: "معاملات"},
+  {en: "total_volume", fa: "حجم کل", group: "معاملات"},
+  {en: "total_value", fa: "ارزش کل", group: "معاملات"},
+  {en: "total_count", fa: "تعداد معامله کل", group: "معاملات"},
+  {en: "volume_basis", fa: "حجم مبنا", group: "معاملات"},
+  {en: "interval_volume", fa: "حجم بازه", group: "معاملات"},
+  {en: "interval_value", fa: "ارزش بازه", group: "معاملات"},
+  {en: "interval_count", fa: "تعداد بازه", group: "معاملات"},
+  {en: "trade_volume", fa: "حجم روز", group: "معاملات"},
   {en: "bid_price_1", fa: "bid_price_1", group: "پنج ردیف خرید"},
-  {en: "bid_vol_1", fa: "bid_vol_1", group: "پنج ردیف خرید"},
-  {en: "bid_count_1", fa: "bid_count_1", group: "پنج ردیف خرید"},
   {en: "bid_price_2", fa: "bid_price_2", group: "پنج ردیف خرید"},
-  {en: "bid_vol_2", fa: "bid_vol_2", group: "پنج ردیف خرید"},
-  {en: "bid_count_2", fa: "bid_count_2", group: "پنج ردیف خرید"},
   {en: "bid_price_3", fa: "bid_price_3", group: "پنج ردیف خرید"},
-  {en: "bid_vol_3", fa: "bid_vol_3", group: "پنج ردیف خرید"},
-  {en: "bid_count_3", fa: "bid_count_3", group: "پنج ردیف خرید"},
   {en: "bid_price_4", fa: "bid_price_4", group: "پنج ردیف خرید"},
-  {en: "bid_vol_4", fa: "bid_vol_4", group: "پنج ردیف خرید"},
-  {en: "bid_count_4", fa: "bid_count_4", group: "پنج ردیف خرید"},
   {en: "bid_price_5", fa: "bid_price_5", group: "پنج ردیف خرید"},
+  {en: "bid_vol_1", fa: "bid_vol_1", group: "پنج ردیف خرید"},
+  {en: "bid_vol_2", fa: "bid_vol_2", group: "پنج ردیف خرید"},
+  {en: "bid_vol_3", fa: "bid_vol_3", group: "پنج ردیف خرید"},
+  {en: "bid_vol_4", fa: "bid_vol_4", group: "پنج ردیف خرید"},
   {en: "bid_vol_5", fa: "bid_vol_5", group: "پنج ردیف خرید"},
+  {en: "bid_count_1", fa: "bid_count_1", group: "پنج ردیف خرید"},
+  {en: "bid_count_2", fa: "bid_count_2", group: "پنج ردیف خرید"},
+  {en: "bid_count_3", fa: "bid_count_3", group: "پنج ردیف خرید"},
+  {en: "bid_count_4", fa: "bid_count_4", group: "پنج ردیف خرید"},
   {en: "bid_count_5", fa: "bid_count_5", group: "پنج ردیف خرید"},
   {en: "ask_price_1", fa: "ask_price_1", group: "پنج ردیف فروش"},
-  {en: "ask_vol_1", fa: "ask_vol_1", group: "پنج ردیف فروش"},
-  {en: "ask_count_1", fa: "ask_count_1", group: "پنج ردیف فروش"},
   {en: "ask_price_2", fa: "ask_price_2", group: "پنج ردیف فروش"},
-  {en: "ask_vol_2", fa: "ask_vol_2", group: "پنج ردیف فروش"},
-  {en: "ask_count_2", fa: "ask_count_2", group: "پنج ردیف فروش"},
   {en: "ask_price_3", fa: "ask_price_3", group: "پنج ردیف فروش"},
-  {en: "ask_vol_3", fa: "ask_vol_3", group: "پنج ردیف فروش"},
-  {en: "ask_count_3", fa: "ask_count_3", group: "پنج ردیف فروش"},
   {en: "ask_price_4", fa: "ask_price_4", group: "پنج ردیف فروش"},
-  {en: "ask_vol_4", fa: "ask_vol_4", group: "پنج ردیف فروش"},
-  {en: "ask_count_4", fa: "ask_count_4", group: "پنج ردیف فروش"},
   {en: "ask_price_5", fa: "ask_price_5", group: "پنج ردیف فروش"},
+  {en: "ask_vol_1", fa: "ask_vol_1", group: "پنج ردیف فروش"},
+  {en: "ask_vol_2", fa: "ask_vol_2", group: "پنج ردیف فروش"},
+  {en: "ask_vol_3", fa: "ask_vol_3", group: "پنج ردیف فروش"},
+  {en: "ask_vol_4", fa: "ask_vol_4", group: "پنج ردیف فروش"},
   {en: "ask_vol_5", fa: "ask_vol_5", group: "پنج ردیف فروش"},
+  {en: "ask_count_1", fa: "ask_count_1", group: "پنج ردیف فروش"},
+  {en: "ask_count_2", fa: "ask_count_2", group: "پنج ردیف فروش"},
+  {en: "ask_count_3", fa: "ask_count_3", group: "پنج ردیف فروش"},
+  {en: "ask_count_4", fa: "ask_count_4", group: "پنج ردیف فروش"},
   {en: "ask_count_5", fa: "ask_count_5", group: "پنج ردیف فروش"},
-  {en: "total_volume", fa: "حجم کل", group: "تجمعی"},
-  {en: "total_value", fa: "ارزش کل", group: "تجمعی"},
-  {en: "total_count", fa: "تعداد معامله کل", group: "تجمعی"},
-  {en: "volume_basis", fa: "حجم مبنا", group: "تجمعی"},
-  {en: "interval_volume", fa: "حجم بازه", group: "تجمعی"},
-  {en: "interval_value", fa: "ارزش بازه", group: "تجمعی"},
-  {en: "interval_count", fa: "تعداد بازه", group: "تجمعی"},
-  {en: "real_buy_count", fa: "خریداران حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_buy_count", fa: "تعداد خریدار حقیقی", group: "حقیقی/حقوقی"},
   {en: "real_buy_volume", fa: "حجم خرید حقیقی", group: "حقیقی/حقوقی"},
   {en: "real_buy_value", fa: "ارزش خرید حقیقی", group: "حقیقی/حقوقی"},
-  {en: "real_sell_count", fa: "فروشندگان حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_count", fa: "تعداد فروشنده حقیقی", group: "حقیقی/حقوقی"},
   {en: "real_sell_volume", fa: "حجم فروش حقیقی", group: "حقیقی/حقوقی"},
   {en: "real_sell_value", fa: "ارزش فروش حقیقی", group: "حقیقی/حقوقی"},
-  {en: "legal_buy_count", fa: "خریداران حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_buy_count", fa: "تعداد خریدار حقوقی", group: "حقیقی/حقوقی"},
   {en: "legal_buy_volume", fa: "حجم خرید حقوقی", group: "حقیقی/حقوقی"},
   {en: "legal_buy_value", fa: "ارزش خرید حقوقی", group: "حقیقی/حقوقی"},
-  {en: "legal_sell_count", fa: "فروشندگان حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_sell_count", fa: "تعداد فروشنده حقوقی", group: "حقیقی/حقوقی"},
   {en: "legal_sell_volume", fa: "حجم فروش حقوقی", group: "حقیقی/حقوقی"},
   {en: "legal_sell_value", fa: "ارزش فروش حقوقی", group: "حقیقی/حقوقی"},
   {en: "interval_real_buy_volume", fa: "حجم خرید حقیقی بازه", group: "حقیقی/حقوقی"},
@@ -242,6 +247,32 @@ const REGISTRY = [
   {en: "buy_sell_amount_side", fa: "از نظر مبلغ خرید یا فروش", group: "شاخص‌های مشتق"},
   {en: "buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "شاخص‌های مشتق"},
   {en: "price_reaction_score", fa: "امتیاز واکنش قیمت", group: "شاخص‌های مشتق"},
+  {en: "flow_avg5_rial", fa: "میانگین ۵ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "flow_avg10_rial", fa: "میانگین ۱۰ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "flow_avg20_rial", fa: "میانگین ۲۰ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "flow_avg30_rial", fa: "میانگین ۳۰ روزه ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg5", fa: "میانگین ۵ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg10", fa: "میانگین ۱۰ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg20", fa: "میانگین ۲۰ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "vol_avg30", fa: "میانگین ۳۰ روزه حجم (سهم)", group: "شاخص‌های مشتق"},
+  {en: "val_avg5", fa: "میانگین ۵ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "val_avg10", fa: "میانگین ۱۰ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "val_avg20", fa: "میانگین ۲۰ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "val_avg30", fa: "میانگین ۳۰ روزه ارزش معاملات", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg5", fa: "میانگین قدرت خرید ۵ روز", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg10", fa: "میانگین قدرت خرید ۱۰ روز", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg20", fa: "میانگین قدرت خرید ۲۰ روز", group: "شاخص‌های مشتق"},
+  {en: "buy_power_avg30", fa: "میانگین قدرت خرید ۳۰ روز", group: "شاخص‌های مشتق"},
+  {en: "flow_rial", fa: "ورود پول (ریال)", group: "شاخص‌های مشتق"},
+  {en: "money_flow_pct", fa: "درصد ورود پول از کل معاملات", group: "شاخص‌های مشتق"},
+  {en: "mf5_pct", fa: "ورود پول نسبت به میانگین ۵ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "mf30_pct", fa: "ورود پول نسبت به میانگین ۳۰ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "vol5_pct", fa: "حجم نسبت به میانگین ۵ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "vol30_pct", fa: "حجم نسبت به میانگین ۳۰ روزه (٪)", group: "شاخص‌های مشتق"},
+  {en: "buy_power", fa: "قدرت خرید روز", group: "شاخص‌های مشتق"},
+  {en: "bs_count_ratio", fa: "تعداد خریدار به فروشنده", group: "شاخص‌های مشتق"},
+  {en: "real_buy_pct", fa: "درصد خرید حقیقی از کل", group: "شاخص‌های مشتق"},
+  {en: "reaction_pct", fa: "واکنش قیمت (٪)", group: "شاخص‌های مشتق"},
   {en: "hist_close_price", fa: "قیمت پایانی", group: "جلسهٔ قبل"},
   {en: "hist_real_money_flow", fa: "ورود/خروج پول حقیقی", group: "جلسهٔ قبل"},
   {en: "hist_real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "جلسهٔ قبل"},
@@ -256,24 +287,6 @@ const REGISTRY = [
   {en: "hist_code_diff", fa: "اختلاف کدهای خرید و فروش حقیقی", group: "جلسهٔ قبل"},
   {en: "hist_per_capita_diff", fa: "اختلاف سرانه خرید و فروش حقیقی", group: "جلسهٔ قبل"},
   {en: "hist_buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "جلسهٔ قبل"},
-  {en: "flow_avg5_rial", fa: "میانگین ۵ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
-  {en: "flow_avg10_rial", fa: "میانگین ۱۰ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
-  {en: "flow_avg20_rial", fa: "میانگین ۲۰ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
-  {en: "flow_avg30_rial", fa: "میانگین ۳۰ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
-  {en: "vol_avg5", fa: "میانگین ۵ روزه حجم (سهم)", group: "جلسهٔ قبل"},
-  {en: "vol_avg10", fa: "میانگین ۱۰ روزه حجم (سهم)", group: "جلسهٔ قبل"},
-  {en: "vol_avg20", fa: "میانگین ۲۰ روزه حجم (سهم)", group: "جلسهٔ قبل"},
-  {en: "vol_avg30", fa: "میانگین ۳۰ روزه حجم (سهم)", group: "جلسهٔ قبل"},
-  {en: "val_avg5", fa: "میانگین ۵ روزه ارزش معاملات", group: "جلسهٔ قبل"},
-  {en: "val_avg10", fa: "میانگین ۱۰ روزه ارزش معاملات", group: "جلسهٔ قبل"},
-  {en: "val_avg20", fa: "میانگین ۲۰ روزه ارزش معاملات", group: "جلسهٔ قبل"},
-  {en: "val_avg30", fa: "میانگین ۳۰ روزه ارزش معاملات", group: "جلسهٔ قبل"},
-  {en: "buy_power_avg5", fa: "میانگین قدرت خرید ۵ روز", group: "جلسهٔ قبل"},
-  {en: "buy_power_avg10", fa: "میانگین قدرت خرید ۱۰ روز", group: "جلسهٔ قبل"},
-  {en: "buy_power_avg20", fa: "میانگین قدرت خرید ۲۰ روز", group: "جلسهٔ قبل"},
-  {en: "buy_power_avg30", fa: "میانگین قدرت خرید ۳۰ روز", group: "جلسهٔ قبل"},
-  {en: "flow5_avg_abs", fa: "میانگین قدرت مطلق ورود پول ۵ روز اخیر (ریال)", group: "جلسهٔ قبل"},
-  {en: "flow30_avg_abs", fa: "میانگین قدرت مطلق ورود پول ۳۰ روز اخیر (ریال)", group: "جلسهٔ قبل"},
   {en: "flow_ratio_recent_avg", fa: "میانگین نسبت ورود پول (N نمادهٔ اخیر)", group: "روند جلسه"},
   {en: "avg_session_total_value", fa: "میانگین وزنی ارزش معاملات از ابتدای جلسه", group: "روند جلسه"},
   {en: "avg_session_per_capita_buy", fa: "میانگین وزنی سرانه خرید از ابتدای جلسه", group: "روند جلسه"},
@@ -296,17 +309,6 @@ const REGISTRY = [
   {en: "missing_count", fa: "فیلدهای مفقود", group: "کیفیت داده"},
   {en: "pct_last", fa: "٪ نوسان لحظه‌ای", group: "نوسان"},
   {en: "pct_close", fa: "٪ نوسان پایانی", group: "نوسان"},
-  {en: "flow_rial", fa: "ورود پول (ریال)", group: "ورود پول"},
-  {en: "trade_volume", fa: "حجم روز", group: "حجم"},
-  {en: "buy_power", fa: "قدرت خرید روز", group: "قدرت خرید"},
-  {en: "bs_count_ratio", fa: "تعداد خریدار به فروشنده", group: "سایر"},
-  {en: "real_buy_pct", fa: "درصد خرید حقیقی از کل", group: "سایر"},
-  {en: "reaction_pct", fa: "واکنش قیمت (٪)", group: "سایر"},
-  {en: "money_flow_pct", fa: "درصد ورود پول از کل معاملات", group: "ورود پول"},
-  {en: "mf5_pct", fa: "ورود پول نسبت به میانگین ۵ روزه (٪)", group: "ورود پول"},
-  {en: "mf30_pct", fa: "ورود پول نسبت به میانگین ۳۰ روزه (٪)", group: "ورود پول"},
-  {en: "vol5_pct", fa: "حجم نسبت به میانگین ۵ روزه (٪)", group: "حجم"},
-  {en: "vol30_pct", fa: "حجم نسبت به میانگین ۳۰ روزه (٪)", group: "حجم"},
 ];
 const unifiedFields = () => REGISTRY.slice();
 /* فیلدهای عددی — برای دراپ‌داون شروط؛ از رجیستری واحد (لیست یکسان در همهٔ
@@ -458,7 +460,6 @@ function ensureView(){
   <div class="dp-head">
     <div class="dp-title">🧭 داشبورد مدیریت</div>
     <button class="dp-tabbtn" data-tab="rules">⚡ شروط</button>
-    <button class="dp-tabbtn" data-tab="presets">🎛 پیش‌فرض‌ها</button>
     <button class="dp-tabbtn" data-tab="pf">💼 پرتفوی</button>
     <span class="dp-chip" id="dp-pageinfo"></span>
     <span style="flex:1"></span>
@@ -488,19 +489,6 @@ function ensureView(){
       گروه ۲ «مقایسه ۲ ستونی»: هر طرف = فیلد + عمل چهارگانه (+ − × ÷) + عدد؛ قیاس دو طرف با بیشتر/کمتر/مساوی.
       شرطِ برقرار → نشان زرد ⚡ روی سلول فیلد (طرف اول در مقایسه ۲ ستونی) + ته‌رنگ سطر.</div>
     <div id="dp-rules-list"></div>
-  </div>
-  <div class="dp-pane" data-pane="presets" hidden>
-    <div class="dp-note">مجموعه‌ستون پیش‌فرض بسازید: عنوان بگذارید، تیکِ هر «گروه» همهٔ فیلدهای آن گروه
-      را انتخاب می‌کند و بعد می‌توانید تک‌تک حذف کنید. «اعمال» همان ستون‌ها را روی صفحهٔ فعلی
-      می‌گذارد؛ تعریف‌ها بین همهٔ صفحات مشترک است — ستون‌های هم‌مفهوم بین صفحات خودکار نگاشت
-      می‌شوند (مثل «حجم کل» دیده‌بان ↔ «حجم روز» سابقه) و فیلدهای واقعاً ناموجود با پیام رد می‌شوند.</div>
-    <div class="dp-row">
-      <input type="text" id="dp-preset-title" placeholder="عنوان پیش‌فرض (مثلاً: پورتفوی من)">
-      <button class="dp-btn primary" id="dp-preset-save">💾 ذخیره</button>
-      <button class="dp-btn" id="dp-preset-cancel" hidden>انصراف از ویرایش</button>
-    </div>
-    <div id="dp-preset-editor"></div>
-    <div id="dp-preset-list"></div>
   </div>
   <div class="dp-pane" data-pane="pf" hidden>
     <div class="dp-note">نمادهای پرتفوی و درصد وزنی هرکدام را تعریف کنید. این فهرست جای «تعداد
@@ -598,11 +586,6 @@ function ensureView(){
     if (!confirm(`مجموعهٔ شرط «${rulePresets[i].title}» حذف شود؟`)) return;
     rulePresets.splice(i, 1);
     persistRulePresets(); renderRulePresets(); renderBars();
-  });
-  // پیش‌فرض‌ها — ذخیره/انصراف ویرایشگر
-  viewEl.querySelector("#dp-preset-save").addEventListener("click", savePreset);
-  viewEl.querySelector("#dp-preset-cancel").addEventListener("click", () => {
-    editId = null; editSet = new Set(); renderPresets();
   });
   // پرتفوی
   viewEl.querySelector("#dp-pf-only").addEventListener("change", e => {
@@ -859,100 +842,38 @@ function renderRules(){
   });
 }
 
-/* ───────── تب پیش‌فرض‌ها ───────── */
-let editId = null, editSet = new Set();
+/* ───────── پریست‌های ستون — مدیریت از پنجرهٔ «انتخاب ستون‌ها»ی هر صفحه ─────────
+   جایگزین تب حذف‌شدهٔ «🎛 پیش‌فرض‌ها» (درخواست کاربر ۱۴۰۵-۰۹-۰۹: «در قسمت ستون‌ها
+   … زیر باک جستجوی ستون … ذخیره ویرایش حذف … که دیگه نیازی نباشه داشبورد جدایی
+   بعنوان داشبورد مدیریت پیش‌فرض داشته باشیم»). هر صفحه در مودال ستون‌هایش ردیف
+   پریست می‌سازد: [فهرست پریست‌ها][✔ اعمال][💾 ذخیره][✏️ ویرایش][🗑 حذف] —
+   ذخیره = ستون‌های نمایانِ همین جدول با عنوان دلخواه؛ تعریف‌ها بین صفحات مشترک
+   و با سرور همگام‌اند؛ اعمال با نگاشت هم‌مفهوم‌ها (resolveCols) انجام می‌شود. */
 const pageHas = en => (adapter.fields || []).some(f => f.en === en);   // فیلدِ داده‌دار صفحهٔ فعلی
-function groupState(gens){   // وضعیت تیک گروه: همه/هیچ/بخشی
-  const inC = gens.filter(en => editSet.has(en)).length;
-  return inC === 0 ? 0 : inC === gens.length ? 2 : 1;
+function saveColPreset(title, cols){
+  title = (title || "").trim() || "پیش‌فرض بی‌عنوان";
+  cols = (cols || []).slice();
+  if (!cols.length){ alert("حداقل یک فیلد انتخاب کنید — جدول فعلی ستونی ندارد"); return null; }
+  const p = {id: Date.now() + Math.random(), title, cols};
+  presets.push(p);
+  persistAll(); renderBars(); notify();
+  return p.id;
 }
-function renderPresets(){
-  const ed = viewEl.querySelector("#dp-preset-editor");
-  const title = viewEl.querySelector("#dp-preset-title");
-  const cancel = viewEl.querySelector("#dp-preset-cancel");
-  cancel.hidden = editId === null;
-  title.value = editId === null ? title.value
-    : (presets.find(p => p.id === editId) || {}).title || "";
-  const groups = {};
-  unifiedFields().forEach(f =>   // رجیستری واحد — لیست یکسان در همهٔ داشبوردها
-    (groups[f.group || "سایر"] = groups[f.group || "سایر"] || []).push(f));
-  ed.innerHTML = Object.entries(groups).map(([g, fs]) => {
-    const avail = fs.filter(f => pageHas(f.en));
-    const gens = avail.map(f => f.en), st = groupState(gens);
-    return `<div class="dp-gblock">
-      <div class="dp-ghead">
-        <label style="display:flex;gap:6px;align-items:center;cursor:pointer">
-          <input type="checkbox" data-g="${g}" ${st === 2 ? "checked" : ""}> ${g}
-        </label>
-        <span class="dp-chip">${fs.length} فیلد — ${avail.length} فعال در این صفحه؛ تیکِ گروه: همهٔ فعال‌ها، دوباره: هیچ</span>
-      </div>
-      <div class="dp-grid">${fs.map(f =>
-        pageHas(f.en)
-          ? `<label class="dp-ci"><input type="checkbox" data-en="${f.en}"${editSet.has(f.en) ? " checked" : ""}> ${f.fa}</label>`
-          : `<label class="dp-ci" style="opacity:.45" title="در این داشبورد داده ندارد — در صفحهٔ دارایِ داده همان فیلد اعمال/سنجیده می‌شود"><input type="checkbox" disabled${editSet.has(f.en) ? " checked" : ""}> ${f.fa}</label>`).join("")}
-      </div></div>`;
-  }).join("");
-  ed.querySelectorAll("[data-g]").forEach(cb => cb.addEventListener("change", () => {
-    const gens = unifiedFields().filter(f => (f.group || "سایر") === cb.dataset.g &&
-                                             pageHas(f.en)).map(f => f.en);
-    if (cb.checked) gens.forEach(en => editSet.add(en));
-    else gens.forEach(en => editSet.delete(en));
-    renderPresets();
-  }));
-  ed.querySelectorAll("[data-en]").forEach(cb => cb.addEventListener("change", () => {
-    if (cb.checked) editSet.add(cb.dataset.en); else editSet.delete(cb.dataset.en);
-    const block = cb.closest(".dp-gblock"), gcb = block.querySelector("[data-g]");
-    const gens = unifiedFields().filter(f => (f.group || "سایر") === gcb.dataset.g &&
-                                             pageHas(f.en)).map(f => f.en);
-    const st = groupState(gens);
-    gcb.checked = st === 2; gcb.indeterminate = st === 1;   // تیک بخشی = مربع
-  }));
-  const lst = viewEl.querySelector("#dp-preset-list");
-  lst.innerHTML = presets.length ? presets.map((p, i) => {
-    const n = (p.cols || []).filter(en => pageHas(en)).length;   // داده‌دارِ این صفحه
-    return `<div class="dp-row">
-      <span class="dp-chip">${i + 1}</span>
-      <b>${p.title || "بی‌عنوان"}</b>
-      <span class="dp-chip">${n} فیلدِ این صفحه از ${(p.cols || []).length}</span>
-      <button class="dp-btn primary" data-pact="apply" data-i="${i}">اعمال روی این صفحه</button>
-      <button class="dp-btn" data-pact="edit" data-i="${i}" title="بازکردن همین پریست در ویرایشگر بالا — تیک‌ها را کم/زیاد کنید و «💾 ذخیره» بزنید">✏️ ویرایش ستون‌ها</button>
-      <button class="dp-btn" data-pact="snap" data-i="${i}" title="به‌جای تیک‌زدن، ستون‌های نمایانِ همین جدول را عیناً داخل این پریست می‌ریزد — بعد تغییرش دهید و «💾 ذخیره» بزنید">📥 ستون‌های فعلیِ جدول</button>
-      <button class="dp-btn del" data-pact="del" data-i="${i}" title="حذف کامل این پریست">🗑 حذف</button>
-    </div>`;
-  }).join("") : '<div class="dp-note" style="text-align:center;padding:14px">پیش‌فرضی ذخیره نشده — فیلدها را تیک بزنید، عنوان بنویسید و «💾 ذخیره» کنید.</div>';
-  lst.querySelectorAll("[data-pact]").forEach(b => b.addEventListener("click", () => {
-    const i = Number(b.dataset.i), p = presets[i];
-    if (b.dataset.pact === "del"){
-      if (!confirm(`پریست «${p.title || "بی‌عنوان"}» حذف شود؟`)) return;
-      presets.splice(i, 1);
-      persistAll(); renderPresets(); notify();
-    }
-    else if (b.dataset.pact === "edit"){ editId = p.id; editSet = new Set(p.cols || []); renderPresets(); }
-    else if (b.dataset.pact === "snap"){
-      editId = p.id;
-      editSet = new Set(adapter.cols ? adapter.cols() : (p.cols || []));
-      renderPresets();
-    }
-    else {   // اعمال — با نگاشت هم‌مفهوم‌ها بین صفحات (مثل total_volume→trade_volume)
-      applyColPreset(p.id);
-    }
-  }));
+function updateColPreset(id, cols, title){
+  const p = presets.find(x => String(x.id) === String(id));
+  if (!p){ alert("اول یک پریست از فهرست انتخاب کنید"); return false; }
+  if (Array.isArray(cols) && cols.length) p.cols = cols.slice();
+  if (title !== undefined && String(title).trim()) p.title = String(title).trim();
+  persistAll(); renderBars(); notify();
+  return true;
 }
-function savePreset(){
-  const title = viewEl.querySelector("#dp-preset-title").value.trim() || "پیش‌فرض بی‌عنوان";
-  const cols = [...editSet];
-  if (!cols.length){ alert("حداقل یک فیلد انتخاب کنید"); return; }
-  if (editId !== null){
-    const p = presets.find(x => x.id === editId);
-    if (p){ p.title = title; p.cols = cols; }
-  } else {
-    presets.push({id: Date.now() + Math.random(), title, cols});
-  }
-  editId = null; editSet = new Set();
-  persistAll(); renderPresets(); notify();
-  // پس از ذخیره همان ستون‌ها روی جدول اعمال شوند تا نتیجه بلافاصله دیده شود
-  const rc = resolveCols(cols);
-  if (rc.cols.length && adapter.applyCols) adapter.applyCols(rc.cols);
+function deleteColPreset(id){
+  const i = presets.findIndex(x => String(x.id) === String(id));
+  if (i < 0){ alert("اول یک پریست از فهرست انتخاب کنید"); return false; }
+  if (!confirm(`پریست «${presets[i].title || "بی‌عنوان"}» حذف شود؟`)) return false;
+  presets.splice(i, 1);
+  persistAll(); renderBars(); notify();
+  return true;
 }
 
 /* ───────── اعمال پریست‌ها — ساختار واحد برای همهٔ داشبوردها ─────────
@@ -1226,7 +1147,6 @@ function showTab(t){
   viewEl.querySelectorAll(".dp-pane").forEach(p =>
     p.hidden = p.dataset.pane !== t);
   if (t === "rules") renderRules();
-  else if (t === "presets") renderPresets();
   else renderPf();
 }
 function open(tab){
@@ -1302,6 +1222,11 @@ window.DashPanels = {
                                                 mode: p.mode || "all"})),
   applyPreset: applyColPreset,        // مجموعه‌ستون — همهٔ صفحات، با نگاشت هم‌مفهوم‌ها
   applyRulePreset,                    // مجموعه‌شرط — همهٔ صفحات، با نگاشت فیلدها
+  /* مدیریت پریست ستون از مودال «انتخاب ستون‌ها» — جایگزین تب حذف‌شدهٔ پیش‌فرض‌ها */
+  saveColPreset,                      // ذخیرهٔ مجموعهٔ ستون با عنوان → id
+  updateColPreset,                    // به‌روزرسانی/تغییرنام پریست ذخیره‌شده
+  deleteColPreset,                    // حذف پریست ذخیره‌شده
+  currentCols: () => (adapter.cols ? adapter.cols() : []),   // ستون‌های نمایانِ جدول فعلی
   mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + شروط)
   resolveCols,                        // نگاشت شناسه‌های ستون به معادل همین صفحه
   unifiedFields,                      // رجیستری واحد فیلدها — لیست یکسان همه‌جا
