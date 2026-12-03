@@ -309,7 +309,10 @@ def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
             row["real_buy_pct"] = round(rbv / tval * 100, 2) if (rbv is not None and tval) else None
             # واکنش قیمت — فرمول price_reaction_score با کف/سقف price_range.py
             dp = compute_daily_params(name, float(yest), cfg_dir) if yest else None
-            if dp and dp["max_allowed_price"] > dp["min_allowed_price"] and r.get("last_price"):
+            if (dp and dp["max_allowed_price"] is not None
+                    and dp["min_allowed_price"] is not None
+                    and dp["max_allowed_price"] > dp["min_allowed_price"]
+                    and r.get("last_price")):
                 row["reaction_pct"] = round(
                     (r["pl"] - dp["min_allowed_price"])
                     / (dp["max_allowed_price"] - dp["min_allowed_price"]) * 100, 1)
@@ -343,25 +346,32 @@ def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
             row["legal_sell_count"] = r.get("sell_countn")
             row["legal_buy_value"] = r.get("buy_n_value")
             row["legal_sell_value"] = r.get("sell_n_value")
-            if riv is not None or rsv_ is not None:
-                pc_buy = riv / max(rbc_ or 0, 1)      # سرانه = حجم ÷ تعداد (سهم)
-                pc_sell = rsv_ / max(rsc_ or 0, 1)
+            # سرانه‌ها — هر طرف مستقل از طرف دیگر؛ روزِ ناقصِ بانک خام (یک طرف
+            # NULL) فقط همان طرف را خالی می‌گذارد و هرگز خطا نمی‌دهد
+            pc_buy = riv / max(rbc_ or 0, 1) if riv is not None else None
+            pc_sell = rsv_ / max(rsc_ or 0, 1) if rsv_ is not None else None
+            if pc_buy is not None:
                 row["per_capita_buy_real"] = round(pc_buy, 0)
+            if pc_sell is not None:
                 row["per_capita_sell_real"] = round(pc_sell, 0)
+            if pc_buy is not None and pc_sell is not None:
                 row["per_capita_diff"] = round(pc_buy - pc_sell, 0)
-                if pc_sell:   # قدرت خرید سرانهٔ حقیقی — عین exporter (گرد ۲ رقم)؛
-                    # buy_power همین جدول ارزش‌محور است و سر جایش می‌ماند
-                    row["buyer_power"] = round(_signed_power(pc_buy / pc_sell), 2)
-                turn = (riv or 0) + (rsv_ or 0)
+                # قدرت خرید سرانهٔ حقیقی — عین exporter: نسبت ≤ ۰ (مثل روزِ
+                # خرید صفر در صف فروش) ← _signed_power خودش None می‌دهد و
+                # round(None) نباید رخ دهد — عامل خطای «__round__» کاربر
+                bp = _signed_power(pc_buy / pc_sell) if pc_sell else None
+                row["buyer_power"] = round(bp, 2) if bp is not None else None
+                turn = riv + rsv_
                 row["real_money_flow_ratio"] = (
                     round((riv - rsv_) / turn, 4) if turn else None)
-            if rbc_ and rsc_:   # قرارداد وارونِ exporter — خریدار کمتر ← مثبت
-                row["buyer_power_count"] = round(_signed_power(rsc_ / rbc_), 2)
-            row["code_diff"] = rbc_ - rsc_ if (rbc_ or rsc_) else None
-            if rbv_ is not None or rsvv is not None:   # ارزش واقعی — بدون تقریب px
+            if rbc_ is not None and rsc_ is not None:
+                row["code_diff"] = rbc_ - rsc_
+                if rbc_ and rsc_:   # قرارداد وارونِ exporter — خریدار کمتر ← مثبت
+                    row["buyer_power_count"] = round(_signed_power(rsc_ / rbc_), 2)
+            if rbv_ is not None and rsvv is not None:   # ارزش واقعی — بدون تقریب px
                 row["real_value_diff"] = int(rbv_ - rsvv)
             lvb_, lvs_ = r.get("buy_n_value"), r.get("sell_n_value")
-            if lvb_ is not None or lvs_ is not None:
+            if lvb_ is not None and lvs_ is not None:
                 row["legal_value_diff"] = int(lvb_ - lvs_)
             # ورود پول حقیقی — ارزش واقعی ریالی TSETMC؛ همان مفهوم flow_rial
             row["real_money_flow"] = round(fl) if fl is not None else None
@@ -386,6 +396,10 @@ def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
                                ("hist_real_sell_count", "real_sell_count"),
                                ("hist_total_volume", "total_volume")):
                 row[hcol] = prev.get(base) if prev else None
+            # همهٔ فیلدهای هم‌نام همیشه در ردیف باشند (None اگر امروز قابل
+            # محاسبه نبود) — مسیر تازه و مسیر کشِ بانک محاسباتی یکسان می‌مانند
+            for k in PARITY_COLS:
+                row.setdefault(k, None)
             computed.append(row)
         out["symbols"].append({"name": name, "days": len(computed),
                                # تاریخ آخرین روز جمع‌آوری — آخرین تاریخ شمسیِ بانک خام
