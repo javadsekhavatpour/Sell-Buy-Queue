@@ -1642,10 +1642,13 @@ class Handler(BaseHTTPRequestHandler):
                 p = urllib.parse.parse_qs(qs)
                 syms = [s.strip() for s in p.get("symbols", [""])[0].split(",") if s.strip()]
                 # پیش‌فرض latest=1 ← فقط بروزترین سطر هر نماد (بازشدن سریع)؛
-                # latest=0 ← کل تاریخچه (انتخاب یک نماد یا کلید «کل تاریخچه»)
-                latest = p.get("latest", ["1"])[0] != "0"
+                # latest=0 ← کل تاریخچه (انتخاب یک نماد یا «کل تاریخچه»)؛
+                # latest=k ← آخرین k روز هر نماد — کنترل «n روز قبل» صفحهٔ سابقه:
+                # کاربر n روز قبل را می‌خواهد، کلاینت latest=n+1 می‌فرستد
+                latest_raw = p.get("latest", ["1"])[0]
+                latest_n = None if latest_raw == "0" else max(1, int(latest_raw or "1"))
                 out = history_dashboard.build_history_data(self.root, syms or None,
-                                                           latest_only=latest)
+                                                           latest_n=latest_n)
                 # نمادهای پرتفوی (ui_state) اول لیست و با ⭐ — درخواست کاربر:
                 # «داشبورد سابقه از نمادهای پرتفوی استفاده کند»
                 pf_names = _pf_symbol_names(self.root)

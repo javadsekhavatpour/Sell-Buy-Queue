@@ -67,6 +67,36 @@ except Exception:  # نسخهٔ مستقل — بدون exporter
 DB = ROOT / "data" / "raw" / "history.sqlite"
 # بانک محاسباتی — جدا از بانک خام؛ میانگین‌ها و شاخص‌های آماده برای گزارش‌ها
 COMPUTED_DB = ROOT / "data" / "raw" / "history_computed.sqlite"
+# نسخهٔ شِمای بانک محاسباتی — هر افزودنی ستون ← +۱؛ بانک کهنه خودکار
+# بازمحاسبه می‌شود (درخواست واحدسازی فیلدها: «پیش‌فرض‌ها و شروط در همهٔ
+# داشبوردها یکی باشد» ← سابقه هم فیلدهای هم‌نام دیده‌بان را می‌دهد)
+SCHEMA_V = "2"
+# فیلدهای هم‌نام دیده‌بان لایو — از بانک خام TSETMC مستقیم یا مشتق با همان
+# فرمول‌های export_portfoli_data.py؛ کلیدهای تکراریِ مفهوم واحد (مثل
+# total_volume کنار trade_volume) عمداً نگه داشته شده‌اند تا پریست/شرطِ
+# تعریف‌شده در هر داشبورد در دیگری هم بی‌نگاشت کار کند
+PARITY_COLS = [
+    "last_price", "open_price", "yesterday_price", "daily_high", "daily_low",
+    "min_allowed_price", "max_allowed_price", "pct_last",
+    "total_value", "total_count", "total_volume",
+    "real_buy_count", "real_sell_count", "real_buy_volume", "real_sell_volume",
+    "real_buy_value", "real_sell_value",
+    "legal_buy_count", "legal_sell_count", "legal_buy_value", "legal_sell_value",
+    "per_capita_buy_real", "per_capita_sell_real",
+    "buyer_power", "buyer_power_count",
+    "real_money_flow", "real_money_flow_ratio",
+    "money_flow_ratio_pct", "mf_ratio_5d_pct", "mf_ratio_30d_pct",
+    "volume_ratio_5d_pct", "volume_ratio_30d_pct",
+    "buyer_seller_count_ratio",
+    "code_diff", "per_capita_diff", "real_value_diff", "legal_value_diff",
+    "val_avg5", "val_avg10", "val_avg20", "val_avg30",
+    # «جلسهٔ قبل» — مقدار روزِ قبلِ همان نماد (در دیده‌بان از hist_vals می‌آید؛
+    # در سابقه هر ردیف خودش یک روز است ← سطر قبلی) — پریستِ پیش‌فرض ۱ همهٔ
+    # فیلدهایش در سابقه اعمال می‌شود و پیام «رد شد» از بین می‌رود
+    "hist_buyer_power", "hist_per_capita_buy_real", "hist_per_capita_sell_real",
+    "hist_real_money_flow", "hist_real_buy_count", "hist_real_sell_count",
+    "hist_total_volume",
+]
 COMPUTED_SQL = """
 CREATE TABLE IF NOT EXISTS computed_daily (
     symbol TEXT NOT NULL,
@@ -79,10 +109,11 @@ CREATE TABLE IF NOT EXISTS computed_daily (
     buy_power_avg20 REAL, buy_power_avg30 REAL,
     bs_count_ratio REAL, real_buy_pct REAL, reaction_pct REAL, money_flow_pct REAL,
     mf5_pct REAL, mf30_pct REAL, vol5_pct REAL, vol30_pct REAL,
+    {parity_cols},
     computed_at TEXT,
     PRIMARY KEY (symbol, date_jalali)
 ) WITHOUT ROWID
-"""
+""".format(parity_cols=", ".join(f"{c} REAL" for c in PARITY_COLS))
 COMPUTED_META_SQL = "CREATE TABLE IF NOT EXISTS computed_meta (k TEXT PRIMARY KEY, v TEXT)"
 # ستون‌های عبوری از بانک خام با نام TSE — ترجمهٔ UI ↔ بانک
 _UI_TO_BANK = {"close_price": "pc", "pct_close": "pcp", "trade_volume": "tvol"}
@@ -93,7 +124,8 @@ COMPUTED_COLS = ["symbol", "date_jalali", "date_greg", "pc", "pcp",
                  "vol_avg20", "vol_avg30", "buy_power", "buy_power_avg5",
                  "buy_power_avg10", "buy_power_avg20", "buy_power_avg30",
                  "bs_count_ratio", "real_buy_pct", "reaction_pct", "money_flow_pct",
-                 "mf5_pct", "mf30_pct", "vol5_pct", "vol30_pct", "computed_at"]
+                 "mf5_pct", "mf30_pct", "vol5_pct", "vol30_pct",
+                 *PARITY_COLS, "computed_at"]
 
 
 def _flow(r: dict) -> float | None:
@@ -104,36 +136,41 @@ def _flow(r: dict) -> float | None:
     return (b or 0.0) - (s or 0.0)
 
 
-def _keep_latest(out: dict) -> None:
-    """برش درجا به بروزترین سطر هر نماد — نمای پیش‌فرض سبک صفحهٔ سابقه.
+def _keep_latest(out: dict, n: int = 1) -> None:
+    """برش درجا به آخرین n سطر هر نماد — نمای پیش‌فرض سبک صفحهٔ سابقه.
 
-    ردیف‌ها در هر دو مسیر (کش و محاسبهٔ زنده) صعودی بر اساس date_greg هستند؛
-    max برای اطمینان. متادیتای days/last_collected دست‌نخورده می‌ماند و
-    میانگین‌های چندروزه در خود ردیفِ بروز هستند، پس چیزی از دست نمی‌رود.
+    n=1 فقط بروزترین سطر هر نماد (رفتار قبلی)؛ n=2 ← آخرین دو روز هر نماد
+    (مقایسهٔ آخرین تاریخ با روز قبل — درخواست کاربر: کنترل «n روز قبل» با
+    دیفالت ۱: ۰ = فقط آخرین داده، ۱ = آخرین + یک روز قبل، …). ردیف‌ها در هر
+    دو مسیر (کش و محاسبهٔ زنده) صعودی بر اساس date_greg هستند؛ مرتب‌سازی
+    صعودی و برش انتهایی برای اطمینان. متادیتای days/last_collected و
+    میانگین‌های چندروزه در خود ردیف‌ها هستند، پس چیزی از دست نمی‌رود.
     """
     for s in out.get("symbols", []):
         rows = s.get("rows") or []
         if rows:
-            s["rows"] = [max(rows, key=lambda r: r.get("date_greg") or "")]
+            s["rows"] = sorted(rows, key=lambda r: r.get("date_greg") or "")[-n:]
 
 
 def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
-                       use_cache: bool = True, latest_only: bool = False) -> dict:
+                       use_cache: bool = True, latest_n: int | None = None) -> dict:
     """ردیف‌های داشبورد سابقه — اول بانک محاسباتی (سریع)، وگرنه محاسبه از خام.
 
     مسیر سریع: اگر history_computed.sqlite موجود و هم‌رو با بانک خام بود،
     ردیف‌های آماده از آن بازخوانی می‌شود (برای گزارش‌ها و داشبورد).
     وگرنه از بانک خام محاسبه و نتیجه در بانک محاسباتی ذخیره می‌شود.
 
-    latest_only=True ← فقط بروزترین سطر هر نماد (پیش‌فرض بازشدن صفحهٔ سابقه؛
-    چند هزار سطر ← چند سطر). فقط خروجی بریده می‌شود؛ بانک محاسباتی کامل ذخیره
-    می‌شود و گزار‌ش‌ها/بایگانی که این تابع را بدون فلگ صدا می‌زنند دست‌نخورده‌اند.
+    پیش‌فرض latest_n=None ← کل تاریخچه (گزارش اکسل/بایگانی همین را می‌خواهند)؛
+    latest_n=1 ← فقط بروزترین سطر هر نماد (بازشدن سبک صفحهٔ سابقه)؛
+    latest_n=k ← آخرین k سطر هر نماد — کنترل «n روز قبل» (کاربر n می‌خواهد،
+    کلاینت k=n+1 می‌فرستد). فقط خروجی بریده می‌شود؛ بانک محاسباتی کامل
+    ذخیره می‌شود و مسیرهای دیگر دست‌نخورده‌اند.
     """
     if use_cache:
         cached = load_computed(root, symbols)
         if cached is not None:
-            if latest_only:
-                _keep_latest(cached)
+            if latest_n:
+                _keep_latest(cached, latest_n)
             return cached
     db = root / "data" / "raw" / "history.sqlite"
     if not db.exists():
@@ -158,6 +195,7 @@ def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
         # پنجره فقط «روزهای قبل» است، امروز داخل میانگین نمی‌آید)
         flows = [_flow(r) for r in rows]
         vols = [r.get("tvol") for r in rows]
+        tvals = [r.get("tval") for r in rows]   # برای میانگین‌های val_avg*
         f_abs = [abs(f) if f is not None else None for f in flows]
 
         def _power_raw(r: dict) -> float | None:
@@ -277,7 +315,77 @@ def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
                     / (dp["max_allowed_price"] - dp["min_allowed_price"]) * 100, 1)
             else:
                 row["reaction_pct"] = None
+            # ── فیلدهای هم‌نام دیده‌بان لایو (رجیستری واحد داشبوردها) ──
+            # درخواست کاربر: «هرجایی پیش‌فرض‌ها و شروط که تعریف می‌شود باید
+            # یکی باشد نه اینکه در هر داشبورد متفاوت باشد» — هر دو جدول از یک
+            # واژگان فیلد استفاده می‌کنند؛ فرمول‌ها عیناً export_portfoli_data
+            row["last_price"] = r.get("pl")
+            row["open_price"] = r.get("pf")
+            row["yesterday_price"] = r.get("py")
+            row["daily_high"] = r.get("pmax")
+            row["daily_low"] = r.get("pmin")
+            row["total_value"] = tval
+            row["total_count"] = r.get("tno")
+            row["total_volume"] = vols[i]   # نام دیده‌بان برای همان حجم روز
+            pl_, py_ = r.get("pl"), r.get("py")
+            row["pct_last"] = r.get("plp") if r.get("plp") is not None else (
+                round((pl_ - py_) / py_ * 100, 2) if (pl_ and py_) else None)
+            if dp:   # کف/سقف مجاز — همان compute_daily_paramsِ واکنش قیمت
+                row["min_allowed_price"] = dp["min_allowed_price"]
+                row["max_allowed_price"] = dp["max_allowed_price"]
+            riv, rsv_ = r.get("buy_i_volume"), r.get("sell_i_volume")
+            rbv_, rsvv = r.get("buy_i_value"), r.get("sell_i_value")
+            rbc_, rsc_ = r.get("buy_counti"), r.get("sell_counti")
+            row["real_buy_count"], row["real_sell_count"] = rbc_, rsc_
+            row["real_buy_volume"], row["real_sell_volume"] = riv, rsv_
+            row["real_buy_value"], row["real_sell_value"] = rbv_, rsvv
+            row["legal_buy_count"] = r.get("buy_countn")
+            row["legal_sell_count"] = r.get("sell_countn")
+            row["legal_buy_value"] = r.get("buy_n_value")
+            row["legal_sell_value"] = r.get("sell_n_value")
+            if riv is not None or rsv_ is not None:
+                pc_buy = riv / max(rbc_ or 0, 1)      # سرانه = حجم ÷ تعداد (سهم)
+                pc_sell = rsv_ / max(rsc_ or 0, 1)
+                row["per_capita_buy_real"] = round(pc_buy, 0)
+                row["per_capita_sell_real"] = round(pc_sell, 0)
+                row["per_capita_diff"] = round(pc_buy - pc_sell, 0)
+                if pc_sell:   # قدرت خرید سرانهٔ حقیقی — عین exporter (گرد ۲ رقم)؛
+                    # buy_power همین جدول ارزش‌محور است و سر جایش می‌ماند
+                    row["buyer_power"] = round(_signed_power(pc_buy / pc_sell), 2)
+                turn = (riv or 0) + (rsv_ or 0)
+                row["real_money_flow_ratio"] = (
+                    round((riv - rsv_) / turn, 4) if turn else None)
+            if rbc_ and rsc_:   # قرارداد وارونِ exporter — خریدار کمتر ← مثبت
+                row["buyer_power_count"] = round(_signed_power(rsc_ / rbc_), 2)
+            row["code_diff"] = rbc_ - rsc_ if (rbc_ or rsc_) else None
+            if rbv_ is not None or rsvv is not None:   # ارزش واقعی — بدون تقریب px
+                row["real_value_diff"] = int(rbv_ - rsvv)
+            lvb_, lvs_ = r.get("buy_n_value"), r.get("sell_n_value")
+            if lvb_ is not None or lvs_ is not None:
+                row["legal_value_diff"] = int(lvb_ - lvs_)
+            # ورود پول حقیقی — ارزش واقعی ریالی TSETMC؛ همان مفهوم flow_rial
+            row["real_money_flow"] = round(fl) if fl is not None else None
+            # نام‌های دیده‌بان برای شاخص‌های همین جدول — پریست/شرط بین‌صفحه‌ای
+            row["money_flow_ratio_pct"] = row.get("money_flow_pct")
+            row["mf_ratio_5d_pct"] = row.get("mf5_pct")
+            row["mf_ratio_30d_pct"] = row.get("mf30_pct")
+            row["volume_ratio_5d_pct"] = row.get("vol5_pct")
+            row["volume_ratio_30d_pct"] = row.get("vol30_pct")
+            row["buyer_seller_count_ratio"] = row.get("bs_count_ratio")
+            for n in (5, 10, 20, 30):   # میانگین وزنی ارزش معاملات
+                avv = _win(tvals, n, i)
+                row[f"val_avg{n}"] = round(avv) if avv else None
             row["flow_rial"] = round(fl) if fl is not None else None
+            # «جلسهٔ قبل» — مقدار روز قبلِ همان نماد از ردیف قبلیِ همین سری
+            prev = computed[-1] if computed else None
+            for hcol, base in (("hist_buyer_power", "buyer_power"),
+                               ("hist_per_capita_buy_real", "per_capita_buy_real"),
+                               ("hist_per_capita_sell_real", "per_capita_sell_real"),
+                               ("hist_real_money_flow", "real_money_flow"),
+                               ("hist_real_buy_count", "real_buy_count"),
+                               ("hist_real_sell_count", "real_sell_count"),
+                               ("hist_total_volume", "total_volume")):
+                row[hcol] = prev.get(base) if prev else None
             computed.append(row)
         out["symbols"].append({"name": name, "days": len(computed),
                                # تاریخ آخرین روز جمع‌آوری — آخرین تاریخ شمسیِ بانک خام
@@ -289,8 +397,8 @@ def build_history_data(root: Path = ROOT, symbols: list[str] | None = None,
         save_computed(root, out)  # بانک محاسباتی — خرابی‌اش مانع خروجی نمی‌شود
     except Exception as se:
         out["computed_save_error"] = str(se)
-    if latest_only:
-        _keep_latest(out)  # بعد از ذخیره — بانک محاسباتی باید کامل بماند
+    if latest_n:
+        _keep_latest(out, latest_n)  # بعد از ذخیره — بانک محاسباتی باید کامل بماند
     return out
 
 
@@ -314,6 +422,8 @@ def load_computed(root: Path = ROOT, symbols: list[str] | None = None) -> dict |
     con.row_factory = sqlite3.Row
     try:
         meta = {r["k"]: r["v"] for r in con.execute("SELECT k, v FROM computed_meta")}
+        if meta.get("schema_v") != SCHEMA_V:
+            return None  # شِمای قدیمی (بدون فیلدهای هم‌نام دیده‌بان) — بازمحاسبه
         if int(meta.get("source_rows") or -1) != n_raw:
             return None  # بانک خام تغییر کرده — بازمحاسبه لازم
         names = [r[0] for r in con.execute(
@@ -363,6 +473,19 @@ def save_computed(root: Path, data: dict) -> dict:
     try:
         con.execute(COMPUTED_SQL)
         con.execute(COMPUTED_META_SQL)
+        # مهاجرت شِما — هر ستونِ موردانتظارِ غایب (پایهٔ v1 یا تازهٔ v2) اضافه
+        # می‌شود؛ بانکِ کهنه بدون بازمحاسبهٔ دستی کامل می‌شود
+        have = {r[1] for r in con.execute("PRAGMA table_info(computed_daily)")}
+        base_cols = ["symbol", "date_jalali", "date_greg", "pc", "pcp", "flow_rial",
+                     "flow_avg5_rial", "flow_avg10_rial", "flow_avg20_rial",
+                     "flow_avg30_rial", "tvol", "vol_avg5", "vol_avg10",
+                     "vol_avg20", "vol_avg30", "buy_power", "buy_power_avg5",
+                     "buy_power_avg10", "buy_power_avg20", "buy_power_avg30",
+                     "bs_count_ratio", "real_buy_pct", "reaction_pct", "money_flow_pct",
+                     "mf5_pct", "mf30_pct", "vol5_pct", "vol30_pct"]
+        for c in base_cols + PARITY_COLS:
+            if c not in have:
+                con.execute(f"ALTER TABLE computed_daily ADD COLUMN {c} REAL")
         syms = sorted({s["name"] for s in data.get("symbols", [])})
         cols = ", ".join(COMPUTED_COLS)
         ph = ", ".join("?" for _ in COMPUTED_COLS)
@@ -395,6 +518,8 @@ def save_computed(root: Path, data: dict) -> dict:
                         (str(n_raw),))
             con.execute("INSERT OR REPLACE INTO computed_meta (k, v) VALUES ('computed_at', ?)",
                         (now,))
+            con.execute("INSERT OR REPLACE INTO computed_meta (k, v) VALUES ('schema_v', ?)",
+                        (SCHEMA_V,))
         con.commit()
     finally:
         con.close()

@@ -134,12 +134,186 @@ const AR_OPS = {none: "بدون عمل", add: "جمع (+)", sub: "تفریق (�
 const CMP_OPS = {gt: "بیشتر از", lt: "کمتر از", eq: "مساوی با"};
 const faName = en => {
   const f = (adapter.fields || []).find(x => x.en === en);
-  return f ? f.fa : null;
+  if (f) return f.fa;
+  const g = REGISTRY.find(x => x.en === en);   // رجیستری واحد — نام فارسی در همهٔ صفحات
+  return g ? g.fa : null;
 };
-const faOrKey = en => faName(en) || ("«" + en + "» — در این صفحه ناموجود");
-/* فیلدهای عددی — برای دراپ‌داون شروط؛ فیلدهای متنی (وضعیت/روند/تاریخ و…)
-   قیاس عددی بی‌معنا دارند و فقط در «پیش‌فرض‌ها» (ستون‌ها) مجازند */
-const numFields = () => (adapter.fields || [])
+const faOrKey = en => faName(en) || ("«" + en + "» — خارج از رجیستری مشترک");
+/* ───────── رجیستری واحد فیلدها — یک لیست برای همهٔ داشبوردها ─────────
+   درخواست کاربر: «هرجایی پیش‌فرض‌ها و شروط که تعریف می‌شود باید یکی باشد نه
+   اینکه در هر داشبورد متفاوت باشد» + «تعداد ستون‌ها در پنجرهٔ انتخاب ستون‌ها
+   در داشبوردها یکی نیست» + «در یک داشبورد شرط تعریف می‌شود در دیگری
+   Last_price - در این صفحه ناموجود». این لیست union همهٔ فیلدهای همهٔ
+   داشبوردهاست: پنجرهٔ ⚡ شروط و 🎛 پیش‌فرض‌ها (اینجا) و پنجرهٔ انتخاب ستون‌ها
+   (هر دو صفحه) همه از همین لیست می‌سازند — تعداد و ترتیب یکسان.
+   فیلدِ داده‌نداشتهٔ صفحهٔ فعلی: در انتخابگر ستون خاکستری+تیک‌نخوردنی،
+   در دراپ‌داون شرط آزاد — شرطش در این صفحه فقط برقرار نمی‌شود (null) و
+   در صفحهٔ دارای داده همان شرط کار می‌کند؛ دیگر پیام «ناموجود» وجود ندارد.
+   نگهداری: scripts/gen_registry.py این بلوک را از GROUPS/HFIELDS صفحات
+   تولید و درج می‌کند — فیلد تازه را در صفحه تعریف کنید و دوباره اجرا کنید. */
+const REGISTRY = [
+  {en: "date_jalali", fa: "تاریخ شمسی", group: "وضعیت بازار"},
+  {en: "fetch_hms", fa: "زمان دقیق", group: "وضعیت بازار"},
+  {en: "symbol", fa: "نماد", group: "وضعیت بازار"},
+  {en: "market_phase", fa: "فاز بازار", group: "وضعیت بازار"},
+  {en: "symbol_status", fa: "وضعیت نماد", group: "وضعیت بازار"},
+  {en: "data_status", fa: "وضعیت داده", group: "وضعیت بازار"},
+  {en: "fetch_error", fa: "خطای دریافت", group: "وضعیت بازار"},
+  {en: "last_price", fa: "آخرین قیمت", group: "قیمت‌ها"},
+  {en: "close_price", fa: "قیمت پایانی", group: "قیمت‌ها"},
+  {en: "open_price", fa: "اولین قیمت", group: "قیمت‌ها"},
+  {en: "yesterday_price", fa: "قیمت دیروز", group: "قیمت‌ها"},
+  {en: "daily_high", fa: "بالاترین روز", group: "قیمت‌ها"},
+  {en: "daily_low", fa: "پایین‌ترین روز", group: "قیمت‌ها"},
+  {en: "min_allowed_price", fa: "کف مجاز", group: "قیمت‌ها"},
+  {en: "max_allowed_price", fa: "سقف مجاز", group: "قیمت‌ها"},
+  {en: "best_bid", fa: "بهترین خرید", group: "بهترین قیمت و مجموع"},
+  {en: "bid_volume", fa: "حجم خرید", group: "بهترین قیمت و مجموع"},
+  {en: "best_ask", fa: "بهترین فروش", group: "بهترین قیمت و مجموع"},
+  {en: "ask_volume", fa: "حجم فروش", group: "بهترین قیمت و مجموع"},
+  {en: "buy_order_count", fa: "تعداد سفارش خرید", group: "بهترین قیمت و مجموع"},
+  {en: "sell_order_count", fa: "تعداد سفارش فروش", group: "بهترین قیمت و مجموع"},
+  {en: "bid_price_1", fa: "bid_price_1", group: "پنج ردیف خرید"},
+  {en: "bid_vol_1", fa: "bid_vol_1", group: "پنج ردیف خرید"},
+  {en: "bid_count_1", fa: "bid_count_1", group: "پنج ردیف خرید"},
+  {en: "bid_price_2", fa: "bid_price_2", group: "پنج ردیف خرید"},
+  {en: "bid_vol_2", fa: "bid_vol_2", group: "پنج ردیف خرید"},
+  {en: "bid_count_2", fa: "bid_count_2", group: "پنج ردیف خرید"},
+  {en: "bid_price_3", fa: "bid_price_3", group: "پنج ردیف خرید"},
+  {en: "bid_vol_3", fa: "bid_vol_3", group: "پنج ردیف خرید"},
+  {en: "bid_count_3", fa: "bid_count_3", group: "پنج ردیف خرید"},
+  {en: "bid_price_4", fa: "bid_price_4", group: "پنج ردیف خرید"},
+  {en: "bid_vol_4", fa: "bid_vol_4", group: "پنج ردیف خرید"},
+  {en: "bid_count_4", fa: "bid_count_4", group: "پنج ردیف خرید"},
+  {en: "bid_price_5", fa: "bid_price_5", group: "پنج ردیف خرید"},
+  {en: "bid_vol_5", fa: "bid_vol_5", group: "پنج ردیف خرید"},
+  {en: "bid_count_5", fa: "bid_count_5", group: "پنج ردیف خرید"},
+  {en: "ask_price_1", fa: "ask_price_1", group: "پنج ردیف فروش"},
+  {en: "ask_vol_1", fa: "ask_vol_1", group: "پنج ردیف فروش"},
+  {en: "ask_count_1", fa: "ask_count_1", group: "پنج ردیف فروش"},
+  {en: "ask_price_2", fa: "ask_price_2", group: "پنج ردیف فروش"},
+  {en: "ask_vol_2", fa: "ask_vol_2", group: "پنج ردیف فروش"},
+  {en: "ask_count_2", fa: "ask_count_2", group: "پنج ردیف فروش"},
+  {en: "ask_price_3", fa: "ask_price_3", group: "پنج ردیف فروش"},
+  {en: "ask_vol_3", fa: "ask_vol_3", group: "پنج ردیف فروش"},
+  {en: "ask_count_3", fa: "ask_count_3", group: "پنج ردیف فروش"},
+  {en: "ask_price_4", fa: "ask_price_4", group: "پنج ردیف فروش"},
+  {en: "ask_vol_4", fa: "ask_vol_4", group: "پنج ردیف فروش"},
+  {en: "ask_count_4", fa: "ask_count_4", group: "پنج ردیف فروش"},
+  {en: "ask_price_5", fa: "ask_price_5", group: "پنج ردیف فروش"},
+  {en: "ask_vol_5", fa: "ask_vol_5", group: "پنج ردیف فروش"},
+  {en: "ask_count_5", fa: "ask_count_5", group: "پنج ردیف فروش"},
+  {en: "total_volume", fa: "حجم کل", group: "تجمعی"},
+  {en: "total_value", fa: "ارزش کل", group: "تجمعی"},
+  {en: "total_count", fa: "تعداد معامله کل", group: "تجمعی"},
+  {en: "volume_basis", fa: "حجم مبنا", group: "تجمعی"},
+  {en: "interval_volume", fa: "حجم بازه", group: "تجمعی"},
+  {en: "interval_value", fa: "ارزش بازه", group: "تجمعی"},
+  {en: "interval_count", fa: "تعداد بازه", group: "تجمعی"},
+  {en: "real_buy_count", fa: "خریداران حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_buy_volume", fa: "حجم خرید حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_buy_value", fa: "ارزش خرید حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_count", fa: "فروشندگان حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_volume", fa: "حجم فروش حقیقی", group: "حقیقی/حقوقی"},
+  {en: "real_sell_value", fa: "ارزش فروش حقیقی", group: "حقیقی/حقوقی"},
+  {en: "legal_buy_count", fa: "خریداران حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_buy_volume", fa: "حجم خرید حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_buy_value", fa: "ارزش خرید حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_sell_count", fa: "فروشندگان حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_sell_volume", fa: "حجم فروش حقوقی", group: "حقیقی/حقوقی"},
+  {en: "legal_sell_value", fa: "ارزش فروش حقوقی", group: "حقیقی/حقوقی"},
+  {en: "interval_real_buy_volume", fa: "حجم خرید حقیقی بازه", group: "حقیقی/حقوقی"},
+  {en: "interval_real_sell_volume", fa: "حجم فروش حقیقی بازه", group: "حقیقی/حقوقی"},
+  {en: "code_diff", fa: "اختلاف کدهای خرید و فروش حقیقی", group: "تغییرات"},
+  {en: "per_capita_diff", fa: "اختلاف سرانه خرید و فروش حقیقی", group: "تغییرات"},
+  {en: "real_value_diff", fa: "تفاوت ارزش خرید و فروش حقیقی", group: "تغییرات"},
+  {en: "legal_value_diff", fa: "تفاوت ارزش خرید و فروش حقوقی", group: "تغییرات"},
+  {en: "buyer_power_count", fa: "قدرت خرید تعداد (حقیقی)", group: "شاخص‌های مشتق"},
+  {en: "buyer_power", fa: "قدرت خرید سرانه (حقیقی)", group: "شاخص‌های مشتق"},
+  {en: "per_capita_buy_real", fa: "سرانه خرید", group: "شاخص‌های مشتق"},
+  {en: "per_capita_sell_real", fa: "سرانه فروش", group: "شاخص‌های مشتق"},
+  {en: "real_money_flow", fa: "ورود/خروج پول حقیقی", group: "شاخص‌های مشتق"},
+  {en: "real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "شاخص‌های مشتق"},
+  {en: "money_flow_ratio_pct", fa: "نسبت ورود پول ٪", group: "شاخص‌های مشتق"},
+  {en: "mf_ratio_5d_pct", fa: "نسبت ۵ روزه ورود پول ٪", group: "شاخص‌های مشتق"},
+  {en: "mf_ratio_30d_pct", fa: "نسبت ۳۰ روزه ورود پول ٪", group: "شاخص‌های مشتق"},
+  {en: "volume_ratio_5d_pct", fa: "نسبت ۵ روزه حجم ٪", group: "شاخص‌های مشتق"},
+  {en: "volume_ratio_30d_pct", fa: "نسبت ۳۰ روزه حجم ٪", group: "شاخص‌های مشتق"},
+  {en: "buy_sell_amount_side", fa: "از نظر مبلغ خرید یا فروش", group: "شاخص‌های مشتق"},
+  {en: "buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "شاخص‌های مشتق"},
+  {en: "price_reaction_score", fa: "امتیاز واکنش قیمت", group: "شاخص‌های مشتق"},
+  {en: "hist_close_price", fa: "قیمت پایانی", group: "جلسهٔ قبل"},
+  {en: "hist_real_money_flow", fa: "ورود/خروج پول حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_total_value", fa: "ارزش کل", group: "جلسهٔ قبل"},
+  {en: "hist_total_volume", fa: "حجم کل", group: "جلسهٔ قبل"},
+  {en: "hist_per_capita_buy_real", fa: "سرانه خرید", group: "جلسهٔ قبل"},
+  {en: "hist_per_capita_sell_real", fa: "سرانه فروش", group: "جلسهٔ قبل"},
+  {en: "hist_buyer_power", fa: "قدرت خرید سرانه (حقیقی)", group: "جلسهٔ قبل"},
+  {en: "hist_real_buy_count", fa: "تعداد خریدار حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_real_sell_count", fa: "تعداد فروشنده حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_buyer_power_count", fa: "قدرت خرید تعداد (حقیقی)", group: "جلسهٔ قبل"},
+  {en: "hist_code_diff", fa: "اختلاف کدهای خرید و فروش حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_per_capita_diff", fa: "اختلاف سرانه خرید و فروش حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "جلسهٔ قبل"},
+  {en: "flow_avg5_rial", fa: "میانگین ۵ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
+  {en: "flow_avg10_rial", fa: "میانگین ۱۰ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
+  {en: "flow_avg20_rial", fa: "میانگین ۲۰ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
+  {en: "flow_avg30_rial", fa: "میانگین ۳۰ روزه ورود پول (ریال)", group: "جلسهٔ قبل"},
+  {en: "vol_avg5", fa: "میانگین ۵ روزه حجم (سهم)", group: "جلسهٔ قبل"},
+  {en: "vol_avg10", fa: "میانگین ۱۰ روزه حجم (سهم)", group: "جلسهٔ قبل"},
+  {en: "vol_avg20", fa: "میانگین ۲۰ روزه حجم (سهم)", group: "جلسهٔ قبل"},
+  {en: "vol_avg30", fa: "میانگین ۳۰ روزه حجم (سهم)", group: "جلسهٔ قبل"},
+  {en: "val_avg5", fa: "میانگین ۵ روزه ارزش معاملات", group: "جلسهٔ قبل"},
+  {en: "val_avg10", fa: "میانگین ۱۰ روزه ارزش معاملات", group: "جلسهٔ قبل"},
+  {en: "val_avg20", fa: "میانگین ۲۰ روزه ارزش معاملات", group: "جلسهٔ قبل"},
+  {en: "val_avg30", fa: "میانگین ۳۰ روزه ارزش معاملات", group: "جلسهٔ قبل"},
+  {en: "buy_power_avg5", fa: "میانگین قدرت خرید ۵ روز", group: "جلسهٔ قبل"},
+  {en: "buy_power_avg10", fa: "میانگین قدرت خرید ۱۰ روز", group: "جلسهٔ قبل"},
+  {en: "buy_power_avg20", fa: "میانگین قدرت خرید ۲۰ روز", group: "جلسهٔ قبل"},
+  {en: "buy_power_avg30", fa: "میانگین قدرت خرید ۳۰ روز", group: "جلسهٔ قبل"},
+  {en: "flow5_avg_abs", fa: "میانگین قدرت مطلق ورود پول ۵ روز اخیر (ریال)", group: "جلسهٔ قبل"},
+  {en: "flow30_avg_abs", fa: "میانگین قدرت مطلق ورود پول ۳۰ روز اخیر (ریال)", group: "جلسهٔ قبل"},
+  {en: "flow_ratio_recent_avg", fa: "میانگین نسبت ورود پول (N نمادهٔ اخیر)", group: "روند جلسه"},
+  {en: "avg_session_total_value", fa: "میانگین وزنی ارزش معاملات از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_per_capita_buy", fa: "میانگین وزنی سرانه خرید از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_per_capita_sell", fa: "میانگین وزنی سرانه فروش از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_buyer_power", fa: "میانگین وزنی قدرت خرید سرانه (حقیقی) از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_real_buy_count", fa: "میانگین وزنی تعداد خریدار حقیقی از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_real_sell_count", fa: "میانگین وزنی تعداد فروشنده حقیقی از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_legal_buy_count", fa: "میانگین وزنی تعداد خریدار حقوقی از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_legal_sell_count", fa: "میانگین وزنی تعداد فروشنده حقوقی از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_real_buy_value", fa: "میانگین وزنی ارزش خرید حقیقی از ابتدای جلسه", group: "روند جلسه"},
+  {en: "avg_session_real_sell_value", fa: "میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه", group: "روند جلسه"},
+  {en: "trend_flow_session", fa: "روند ورود پول از ابتدای جلسه", group: "روند جلسه"},
+  {en: "trend_flow_recent", fa: "روند ورود پول (N نمادهٔ اخیر)", group: "روند جلسه"},
+  {en: "trend_power_session", fa: "روند قدرت خرید سرانه (حقیقی) از ابتدای جلسه", group: "روند جلسه"},
+  {en: "trend_power_recent", fa: "روند قدرت خرید سرانه (حقیقی) (N نمادهٔ اخیر)", group: "روند جلسه"},
+  {en: "trend_price_volatility", fa: "روند نوسان قیمت پایانی", group: "روند جلسه"},
+  {en: "trend_flow_volatility", fa: "روند پول حقیقی", group: "روند جلسه"},
+  {en: "trend_divergence", fa: "واژگونی روند", group: "روند جلسه"},
+  {en: "completeness", fa: "داده کامل", group: "کیفیت داده"},
+  {en: "missing_count", fa: "فیلدهای مفقود", group: "کیفیت داده"},
+  {en: "pct_last", fa: "٪ نوسان لحظه‌ای", group: "نوسان"},
+  {en: "pct_close", fa: "٪ نوسان پایانی", group: "نوسان"},
+  {en: "flow_rial", fa: "ورود پول (ریال)", group: "ورود پول"},
+  {en: "trade_volume", fa: "حجم روز", group: "حجم"},
+  {en: "buy_power", fa: "قدرت خرید روز", group: "قدرت خرید"},
+  {en: "bs_count_ratio", fa: "تعداد خریدار به فروشنده", group: "سایر"},
+  {en: "real_buy_pct", fa: "درصد خرید حقیقی از کل", group: "سایر"},
+  {en: "reaction_pct", fa: "واکنش قیمت (٪)", group: "سایر"},
+  {en: "money_flow_pct", fa: "درصد ورود پول از کل معاملات", group: "ورود پول"},
+  {en: "mf5_pct", fa: "ورود پول نسبت به میانگین ۵ روزه (٪)", group: "ورود پول"},
+  {en: "mf30_pct", fa: "ورود پول نسبت به میانگین ۳۰ روزه (٪)", group: "ورود پول"},
+  {en: "vol5_pct", fa: "حجم نسبت به میانگین ۵ روزه (٪)", group: "حجم"},
+  {en: "vol30_pct", fa: "حجم نسبت به میانگین ۳۰ روزه (٪)", group: "حجم"},
+];
+const unifiedFields = () => REGISTRY.slice();
+/* فیلدهای عددی — برای دراپ‌داون شروط؛ از رجیستری واحد (لیست یکسان در همهٔ
+   داشبوردها). فیلدهای متنی (وضعیت/روند/تاریخ و…) قیاس عددی بی‌معنا دارند و
+   فقط در «پیش‌فرض‌ها» (ستون‌ها) مجازند. فیلدِ داده‌نداشتهٔ این صفحه هم در
+   لیست هست — شرطش فقط برقرار نمی‌شود؛ در صفحهٔ دارایِ داده کار می‌کند. */
+const numFields = () => unifiedFields()
   .filter(f => !(adapter.isText && adapter.isText(f.en)));
 function sideVal(r, s){
   if (!adapter || !adapter.num) return null;
@@ -589,8 +763,8 @@ function fldOptions(sel){
   for (const [g, fs] of Object.entries(groups))
     html += `<optgroup label="${g}">` + fs.map(f =>
       `<option value="${f.en}"${f.en === sel ? " selected" : ""}>${f.fa}</option>`).join("") + "</optgroup>";
-  if (sel && !faName(sel))   // فیلد ذخیره‌شده از صفحهٔ دیگر — حفظ شود
-    html += `<option value="${sel}" selected>${sel} — در این صفحه ناموجود</option>`;
+  if (sel && !faName(sel))   // فیلد خارج از رجیستری — حفظ شود
+    html += `<option value="${sel}" selected>${sel} — خارج از رجیستری</option>`;
   return html;
 }
 const arOpts = sel => Object.entries(AR_OPS).map(([v, t]) =>
@@ -687,6 +861,7 @@ function renderRules(){
 
 /* ───────── تب پیش‌فرض‌ها ───────── */
 let editId = null, editSet = new Set();
+const pageHas = en => (adapter.fields || []).some(f => f.en === en);   // فیلدِ داده‌دار صفحهٔ فعلی
 function groupState(gens){   // وضعیت تیک گروه: همه/هیچ/بخشی
   const inC = gens.filter(en => editSet.has(en)).length;
   return inC === 0 ? 0 : inC === gens.length ? 2 : 1;
@@ -699,24 +874,27 @@ function renderPresets(){
   title.value = editId === null ? title.value
     : (presets.find(p => p.id === editId) || {}).title || "";
   const groups = {};
-  (adapter.fields || []).forEach(f =>
+  unifiedFields().forEach(f =>   // رجیستری واحد — لیست یکسان در همهٔ داشبوردها
     (groups[f.group || "سایر"] = groups[f.group || "سایر"] || []).push(f));
   ed.innerHTML = Object.entries(groups).map(([g, fs]) => {
-    const gens = fs.map(f => f.en), st = groupState(gens);
+    const avail = fs.filter(f => pageHas(f.en));
+    const gens = avail.map(f => f.en), st = groupState(gens);
     return `<div class="dp-gblock">
       <div class="dp-ghead">
         <label style="display:flex;gap:6px;align-items:center;cursor:pointer">
           <input type="checkbox" data-g="${g}" ${st === 2 ? "checked" : ""}> ${g}
         </label>
-        <span class="dp-chip">${fs.length} فیلد — تیکِ گروه: همه انتخاب، دوباره: هیچ</span>
+        <span class="dp-chip">${fs.length} فیلد — ${avail.length} فعال در این صفحه؛ تیکِ گروه: همهٔ فعال‌ها، دوباره: هیچ</span>
       </div>
       <div class="dp-grid">${fs.map(f =>
-        `<label class="dp-ci"><input type="checkbox" data-en="${f.en}"${editSet.has(f.en) ? " checked" : ""}> ${f.fa}</label>`).join("")}
+        pageHas(f.en)
+          ? `<label class="dp-ci"><input type="checkbox" data-en="${f.en}"${editSet.has(f.en) ? " checked" : ""}> ${f.fa}</label>`
+          : `<label class="dp-ci" style="opacity:.45" title="در این داشبورد داده ندارد — در صفحهٔ دارایِ داده همان فیلد اعمال/سنجیده می‌شود"><input type="checkbox" disabled${editSet.has(f.en) ? " checked" : ""}> ${f.fa}</label>`).join("")}
       </div></div>`;
   }).join("");
   ed.querySelectorAll("[data-g]").forEach(cb => cb.addEventListener("change", () => {
-    const gens = (adapter.fields || []).filter(f => (f.group || "سایر") === cb.dataset.g)
-                  .map(f => f.en);
+    const gens = unifiedFields().filter(f => (f.group || "سایر") === cb.dataset.g &&
+                                             pageHas(f.en)).map(f => f.en);
     if (cb.checked) gens.forEach(en => editSet.add(en));
     else gens.forEach(en => editSet.delete(en));
     renderPresets();
@@ -724,14 +902,14 @@ function renderPresets(){
   ed.querySelectorAll("[data-en]").forEach(cb => cb.addEventListener("change", () => {
     if (cb.checked) editSet.add(cb.dataset.en); else editSet.delete(cb.dataset.en);
     const block = cb.closest(".dp-gblock"), gcb = block.querySelector("[data-g]");
-    const gens = (adapter.fields || []).filter(f => (f.group || "سایر") === gcb.dataset.g)
-                  .map(f => f.en);
+    const gens = unifiedFields().filter(f => (f.group || "سایر") === gcb.dataset.g &&
+                                             pageHas(f.en)).map(f => f.en);
     const st = groupState(gens);
     gcb.checked = st === 2; gcb.indeterminate = st === 1;   // تیک بخشی = مربع
   }));
   const lst = viewEl.querySelector("#dp-preset-list");
   lst.innerHTML = presets.length ? presets.map((p, i) => {
-    const n = (p.cols || []).filter(en => faName(en)).length;
+    const n = (p.cols || []).filter(en => pageHas(en)).length;   // داده‌دارِ این صفحه
     return `<div class="dp-row">
       <span class="dp-chip">${i + 1}</span>
       <b>${p.title || "بی‌عنوان"}</b>
@@ -823,9 +1001,11 @@ function resolveCols(cols){
   });
   return {cols: out, skipped};
 }
-/* نگاشت فیلد یک شرط به معادلِ همین صفحه — «شروط ذخیره‌شده در جداول قابل استفاده» */
-const mapFieldEn = en => (!en || faName(en)) ? en
-  : (aliasOf(en).find(a => faName(a)) || en);
+/* نگاشت فیلد یک شرط به معادلِ همین صفحه — «شروط ذخیره‌شده در جداول قابل
+   استفاده». معیارِ نگاشت «داده‌دار بودن در صفحهٔ فعلی» است نه داشتنِ نام فارسی
+   (faName با fallback رجیستری برای همهٔ فیلدهای شناخته‌شده مقدار دارد). */
+const mapFieldEn = en => (!en || pageHas(en)) ? en
+  : (aliasOf(en).find(a => pageHas(a)) || en);
 const mapRule = ru => {
   const m = JSON.parse(JSON.stringify(ru));
   if (m.type === "cmp2"){ m.L.en = mapFieldEn(m.L.en); m.R.en = mapFieldEn(m.R.en); }
@@ -881,8 +1061,8 @@ function mountPresetBar(sel){
 /* شروط پیش‌فرض آغازین (اختیاری) — صفحه می‌تواند در init بدهد:
    seedRules: [{title, rules:[…], mode}] — مثل seed پریست ستون‌ها، فقط بار اول */
 function seedRulePresets(){
-  if (load(LS_RSEED) || !adapter.seedRules || rulePresets.length) return;
-  adapter.seedRules.forEach((s, i) =>
+  if (load(LS_RSEED) || rulePresets.length) return;
+  (adapter.seedRules || DEFAULT_RULE_PRESETS).forEach((s, i) =>
     rulePresets.push({id: Date.now() + i, title: s.title,
                       rules: JSON.parse(JSON.stringify(s.rules || [])),
                       mode: s.mode || "all"}));
@@ -1063,9 +1243,37 @@ function toggle(tab){ ensureView(); if (viewEl.hidden) open(tab); else close(); 
 /* پریست‌های آغازین (فقط بار اول) — پریست‌های ثابتِ حذف‌شدهٔ نوار («پیش‌فرض ۱»،
    «روند جلسه») به‌صورت پریست کاربر ساخته می‌شوند تا چیزی از دست نرود */
 const LS_SEED = "pf_presets_seeded_v1";
+/* پیش‌فرض‌های آغازین واحد — هر داشبوردی اولین بار اجرا شود همین‌ها را می‌سازد
+   (درخواست کاربر: «هرچه داشبور هست بصورت دیفالت پیش‌فرض‌ها ستون‌ها /
+   مجموعه شرط‌ها اضافه شود»). چون تعریف‌ها بین صفحات مشترک است، فقط بار اول
+   هر نصب ساخته می‌شوند و همهٔ داشبوردها همان‌ها را می‌بینند؛ ستون‌های
+   هم‌مفهوم بین صفحات با resolveCols خودکار نگاشت می‌شوند. */
+const DEFAULT_PRESETS = [
+  {title: "پیش‌فرض ۱", cols: ["buyer_power", "buy_power_avg5",
+    "per_capita_buy_real", "per_capita_sell_real", "real_money_flow",
+    "flow_avg5_rial", "money_flow_ratio_pct", "real_buy_count", "real_sell_count",
+    "total_volume", "vol_avg5",
+    "hist_buyer_power", "hist_per_capita_buy_real", "hist_per_capita_sell_real",
+    "hist_real_money_flow", "hist_real_buy_count", "hist_real_sell_count",
+    "hist_total_volume"]},
+  {title: "روند جلسه", cols: ["last_price", "close_price", "total_volume",
+    "max_allowed_price", "min_allowed_price", "real_money_flow",
+    "trend_flow_session", "trend_flow_recent", "trend_power_session",
+    "trend_power_recent", "trend_price_volatility", "trend_flow_volatility",
+    "trend_divergence"]},
+];
+const DEFAULT_RULE_PRESETS = [
+  {title: "ورود پول مثبت", mode: "all", rules: [
+    {type: "col", en: "real_money_flow", mode: "val", op: "gt", value: 0}]},
+  {title: "قدرت خرید بالای ۱", mode: "all", rules: [
+    {type: "col", en: "buyer_power", mode: "val", op: "gt", value: 1}]},
+  {title: "ورود پول امروز > جلسهٔ قبل", mode: "all", rules: [
+    {type: "cmp2", L: {en: "real_money_flow", ar: "none", num: 0}, cmp: "gt",
+     R: {en: "hist_real_money_flow", ar: "none", num: 0}}]},
+];
 function seedPresets(){
-  if (load(LS_SEED) || !adapter.seed || presets.length) return;
-  adapter.seed.forEach((s, i) =>
+  if (load(LS_SEED) || presets.length) return;
+  (adapter.seed || DEFAULT_PRESETS).forEach((s, i) =>
     presets.push({id: Date.now() + i, title: s.title, cols: (s.cols || []).slice()}));
   save(LS_PRESETS, presets); save(LS_SEED, true);
 }
@@ -1096,5 +1304,7 @@ window.DashPanels = {
   applyRulePreset,                    // مجموعه‌شرط — همهٔ صفحات، با نگاشت فیلدها
   mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + شروط)
   resolveCols,                        // نگاشت شناسه‌های ستون به معادل همین صفحه
+  unifiedFields,                      // رجیستری واحد فیلدها — لیست یکسان همه‌جا
+  pageHas,                            // آیا این فیلد در صفحهٔ فعلی داده دارد؟
 };
 })();

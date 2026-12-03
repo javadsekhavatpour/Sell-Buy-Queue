@@ -996,17 +996,32 @@ function addCols(ens){
   }
   if (!visible.length) visible = ["symbol"];
 }
+/* پنجرهٔ انتخاب ستون‌ها از رجیستری واحد dash_panels — درخواست کاربر:
+   «تعداد ستون‌ها در پنجرهٔ انتخاب ستون‌ها در داشبوردها یکی نیست». حالا هر
+   دو داشبورد همان لیست مشترک (unifiedFields) را نشان می‌دهند — تعداد و ترتیب
+   یکسان؛ فیلدِ داده‌نداشتهٔ همین صفحه (فقط-سابقه) خاکستری+تیک‌نخوردنی است
+   و در داشبورد سابقه همان فیلد کار می‌کند. */
 function buildChooser(){
   const wrap = document.getElementById("chooser-groups");
-  wrap.innerHTML = GROUPS.map(g => `
+  const reg = DashPanels.unifiedFields();
+  const own = new Set(GROUPS.flatMap(g => g.cols.map(c => c.en)));
+  const groups = {};
+  reg.forEach(f => (groups[f.group || "سایر"] = groups[f.group || "سایر"] || []).push(f));
+  wrap.innerHTML =
+    `<div style="font-size:11px;color:var(--mut);padding:2px 4px">لیست واحدِ همهٔ داشبوردها — ${fa(reg.length)} فیلد؛ ` +
+    `${fa(own.size)} دارای داده در همین صفحه؛ خاکستری = فقط در داشبورد دیگر</div>` +
+    Object.entries(groups).map(([t, fs]) => `
     <div class="cg-block">
-      <div class="cg-title"><span>${g.title}</span>
-        <span class="mini"><button data-gall="${g.title}">همه</button><button data-gnone="${g.title}">هیچ</button></span>
+      <div class="cg-title"><span>${t}</span>
+        <span class="mini"><button data-gall="${t}">همه</button><button data-gnone="${t}">هیچ</button></span>
       </div>
-      <div class="cols-grid">${g.cols.map(c => `
-        <label class="col-item" data-lbl="${c.fa} ${c.en}">
-          <input type="checkbox" data-col="${c.en}"> <span>${c.fa}</span>
-        </label>`).join("")}
+      <div class="cols-grid">${fs.map(f => {
+        const has = own.has(f.en);
+        return `<label class="col-item" data-lbl="${f.fa} ${f.en}"${has ? "" : ' style="opacity:.45"'}>
+          <input type="checkbox" data-col="${f.en}"${has ? "" : " disabled"}
+                 title="${has ? "" : "در دیده‌بان لایو داده ندارد — در داشبورد سابقه کار می‌کند"}"> <span>${f.fa}</span>
+        </label>`;
+      }).join("")}
       </div>
     </div>`).join("");
   wrap.querySelectorAll("input[data-col]").forEach(cb => cb.addEventListener("change", () => {
@@ -1015,12 +1030,12 @@ function buildChooser(){
     save(LS.cols, visible); syncChooserChecks(); renderAll();
   }));
   wrap.querySelectorAll("[data-gall]").forEach(b => b.addEventListener("click", () => {
-    const ens = GROUPS.find(g => g.title === b.dataset.gall).cols.map(c => c.en);
+    const ens = reg.filter(f => (f.group || "سایر") === b.dataset.gall && own.has(f.en)).map(f => f.en);
     addCols(ens); save(LS.cols, visible);
     syncChooserChecks(); renderAll();
   }));
   wrap.querySelectorAll("[data-gnone]").forEach(b => b.addEventListener("click", () => {
-    const ens = GROUPS.find(g => g.title === b.dataset.gnone).cols.map(c => c.en);
+    const ens = reg.filter(f => (f.group || "سایر") === b.dataset.gnone && own.has(f.en)).map(f => f.en);
     visible = visible.filter(e => !ens.includes(e));
     if (!visible.length) visible = ["symbol"];
     save(LS.cols, visible); syncChooserChecks(); renderAll();

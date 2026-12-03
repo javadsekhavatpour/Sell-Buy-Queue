@@ -91,6 +91,7 @@
 <body>
 <div class="toolbar">
   <span class="title-chip">📜 سابقهٔ نمادها <a href="/">← دیده‌بان لایو</a></span>
+  <button class="btn" id="btn-back" title="بازگشت به صفحهٔ قبل — مثل هر پنجرهٔ دیگرِ برنامه (درخواست کاربر: دکمهٔ بازگشت در همهٔ صفحات/پنجره‌ها)">↩ بازگشت</button>
   <label>نماد: <select id="sym"></select></label>
   <span class="modeseg" title="آنلاین = TSETMC | لوکال = اکسل‌های دانلودشده از tradersarena.ir">
     <button id="mode-online" class="on">🌐 آنلاین</button><button id="mode-local">📁 لوکال</button>
@@ -104,6 +105,8 @@
   <button class="btn" id="btn-hcols" title="افزودن/حذف ستون‌های جدول — انتخاب در همین مرورگر ذخیره می‌شود">ستون‌ها ▾</button>
   <label title="تعداد روزهای بایگانی در portfoli_history — حداقل ۳۰ تا ۹۰ روز">بازهٔ بایگانی (روز):
     <input type="number" id="days" value="30" min="30" max="90" step="5" style="width:64px"></label>
+  <label title="n = چند روز قبلِ هر نماد کنار آخرین روز دیده شود (نمای «همهٔ نمادها») — دیفالت ۱: آخرین تاریخ + روز قبل تا مقایسه ممکن باشد؛ ۰ = فقط آخرین دادهٔ هر نماد؛ ۲ = آخرین + دو روز قبل و…">n روز قبل:
+    <input type="number" id="ndays" value="1" min="0" max="30" style="width:56px"></label>
 </div>
 <div class="preset-btns" id="pf-preset-btns"></div>
 <div id="localpanel">
@@ -114,9 +117,11 @@
 </div>
 <div id="hchooser">
   <h3><span>انتخاب ستون‌ها</span>
+    <span id="hcols-count" style="font-size:10.5px;color:var(--mut)"></span>
     <button class="mini-b btn" id="hcols-all">همه</button>
     <button class="mini-b btn" id="hcols-none">هیچ</button>
     <button class="mini-b btn" id="hcols-def">پیش‌فرض</button>
+    <button class="mini-b btn" id="hcols-back" title="بستن همین پنجره و بازگشت">↩ بازگشت</button>
     <button class="mini-b btn" id="hcols-close">✕</button></h3>
   <div id="hcols-list"></div>
 </div>
@@ -168,6 +173,45 @@ const HCOLS = [
   ["mf30_pct", "ورود پول نسبت به میانگین ۳۰ روزه (٪)"],
   ["vol5_pct", "حجم نسبت به میانگین ۵ روزه (٪)"],
   ["vol30_pct", "حجم نسبت به میانگین ۳۰ روزه (٪)"],
+  /* فیلدهای هم‌نام دیده‌بان لایو — رجیستری واحد داشبوردها (درخواست کاربر:
+     «پیش‌فرض‌ها و شروط که تعریف می‌شود باید یکی باشد») — سرور همین‌ها را از
+     بانک خام TSETMC می‌سازد (history_dashboard.py → PARITY_COLS)؛ جزء
+     پیش‌فرض نمایش نیستند، ولی در پنجرهٔ ستون‌ها و شروط و پریست‌ها موجودند */
+  ["last_price", "آخرین قیمت"], ["open_price", "اولین قیمت"],
+  ["yesterday_price", "قیمت دیروز"], ["daily_high", "بالاترین روز"],
+  ["daily_low", "پایین‌ترین روز"], ["min_allowed_price", "کف مجاز"],
+  ["max_allowed_price", "سقف مجاز"], ["pct_last", "٪ نوسان لحظه‌ای"],
+  ["total_value", "ارزش کل"], ["total_count", "تعداد معامله کل"],
+  ["total_volume", "حجم کل (همان حجم روز)"],
+  ["real_buy_count", "تعداد خریدار حقیقی"], ["real_sell_count", "تعداد فروشنده حقیقی"],
+  ["legal_buy_count", "تعداد خریدار حقوقی"], ["legal_sell_count", "تعداد فروشنده حقوقی"],
+  ["real_buy_volume", "حجم خرید حقیقی"], ["real_sell_volume", "حجم فروش حقیقی"],
+  ["real_buy_value", "ارزش خرید حقیقی"], ["real_sell_value", "ارزش فروش حقیقی"],
+  ["legal_buy_value", "ارزش خرید حقوقی"], ["legal_sell_value", "ارزش فروش حقوقی"],
+  ["per_capita_buy_real", "سرانه خرید"], ["per_capita_sell_real", "سرانه فروش"],
+  ["buyer_power", "قدرت خرید سرانه (حقیقی)"], ["buyer_power_count", "قدرت خرید تعداد (حقیقی)"],
+  ["real_money_flow", "ورود/خروج پول حقیقی"], ["real_money_flow_ratio", "نسبت پول حقیقی"],
+  ["money_flow_ratio_pct", "نسبت ورود پول ٪"],
+  ["mf_ratio_5d_pct", "نسبت ۵ روزه ورود پول ٪"], ["mf_ratio_30d_pct", "نسبت ۳۰ روزه ورود پول ٪"],
+  ["volume_ratio_5d_pct", "نسبت ۵ روزه حجم ٪"], ["volume_ratio_30d_pct", "نسبت ۳۰ روزه حجم ٪"],
+  ["buyer_seller_count_ratio", "نسبت تعداد خریدار به فروشنده"],
+  ["code_diff", "اختلاف کدهای خرید و فروش حقیقی"],
+  ["per_capita_diff", "اختلاف سرانه خرید و فروش حقیقی"],
+  ["real_value_diff", "تفاوت ارزش خرید و فروش حقیقی"],
+  ["legal_value_diff", "تفاوت ارزش خرید و فروش حقوقی"],
+  ["val_avg5", "میانگین وزنی ۵ روزه ارزش معاملات"],
+  ["val_avg10", "میانگین وزنی ۱۰ روزه ارزش معاملات"],
+  ["val_avg20", "میانگین وزنی ۲۰ روزه ارزش معاملات"],
+  ["val_avg30", "میانگین وزنی ۳۰ روزه ارزش معاملات"],
+  /* «جلسهٔ قبل» — مقدار روز قبلِ همان نماد (سرور از ردیف قبلی می‌سازد) —
+     پریست «پیش‌فرض ۱» بدون هیچ ردشدنی در سابقه اعمال می‌شود */
+  ["hist_buyer_power", "جلسهٔ قبل: قدرت خرید سرانه (حقیقی)"],
+  ["hist_per_capita_buy_real", "جلسهٔ قبل: سرانه خرید"],
+  ["hist_per_capita_sell_real", "جلسهٔ قبل: سرانه فروش"],
+  ["hist_real_money_flow", "جلسهٔ قبل: ورود/خروج پول حقیقی"],
+  ["hist_real_buy_count", "جلسهٔ قبل: تعداد خریدار حقیقی"],
+  ["hist_real_sell_count", "جلسهٔ قبل: تعداد فروشنده حقیقی"],
+  ["hist_total_volume", "جلسهٔ قبل: حجم کل"],
 ];
 const HFA = Object.fromEntries(HCOLS);
 const HDEF = HCOLS.map(c => c[0]);
@@ -201,11 +245,11 @@ const symParam = new URLSearchParams(location.search).get("symbol");
 async function loadData(){
   document.getElementById("st").textContent = "در حال بارگذاری…";
   try{
-    // «همهٔ نمادها» ← فقط بروزترین سطر هر نماد (بازشدن سریع)؛ نماد مشخص ←
-    // کل تاریخچهٔ همان نماد — ورود به آن از dropdown یا دکمهٔ 📜 کنار نام
-    // نماد در دیده‌بان لایو (?symbol=…) مثل قبل
+    // «همهٔ نمادها» ← بروزترین روز هر نماد + n روز قبل (کنترل «n روز قبل»،
+    // دیفالت ۱ = مقایسه با روز قبل)؛ نماد مشخص ← کل تاریخچهٔ همان نماد —
+    // ورود به آن از dropdown یا دکمهٔ 📜 کنار نام نماد در دیده‌بان لایو
     const pick0 = document.getElementById("sym").value || symParam || "*";
-    const r = await fetch(`/api/hdata?latest=${pick0 === "*" ? 1 : 0}`);
+    const r = await fetch(`/api/hdata?latest=${pick0 === "*" ? getNDays() + 1 : 0}`);
     const j = await r.json();
     if (!j.ok){ document.getElementById("st").textContent = j.error || "داده‌ای نیست"; return; }
     DATA = j;
@@ -232,8 +276,19 @@ function buildHHead(){
     visible.map(c => `<th>${HFA[c]}</th>`).join("");
 }
 function buildHChooser(){
-  document.getElementById("hcols-list").innerHTML = HCOLS.map(([en, fa2]) =>
-    `<label><input type="checkbox" value="${en}" ${visible.includes(en) ? "checked" : ""}> ${fa2}</label>`).join("");
+  /* پنجرهٔ انتخاب ستون‌ها از رجیستری واحد dash_panels — درخواست کاربر:
+     «تعداد ستون‌ها در پنجرهٔ انتخاب ستون‌ها در داشبوردها یکی نیست». حالا هر
+     دو داشبورد همان لیست مشترک را نشان می‌دهند؛ فیلدِ داده‌نداشتهٔ این صفحه
+     خاکستری+تیک‌نخوردنی است (در دیده‌بان لایو همان فیلد کار می‌کند). */
+  const reg = DashPanels.unifiedFields();
+  document.getElementById("hcols-count").textContent =
+    `${fa(reg.length)} فیلد مشترک — ${fa(HCOLS.length)} دارای داده در سابقه`;
+  document.getElementById("hcols-list").innerHTML = reg.map(f => {
+    const has = f.en in HFA;
+    return `<label${has ? "" : ' style="opacity:.45"'}` +
+      ` title="${has ? f.fa : f.fa + " — در سابقهٔ روزانه داده ندارد؛ در دیده‌بان لایو کار می‌کند"}">` +
+      `<input type="checkbox" value="${f.en}"${has && visible.includes(f.en) ? " checked" : ""}${has ? "" : " disabled"}> ${f.fa}</label>`;
+  }).join("");
   document.querySelectorAll("#hcols-list input").forEach(cb => cb.onchange = applyHCols);
 }
 function applyHCols(){
@@ -293,8 +348,10 @@ function render(){
   if (all) all.onclick = e => { e.preventDefault(); rowLimit = 1e9; render(); };
   const total = list.reduce((a, s) => a + s.days, 0);
   const lc = list.map(s => s.last_collected).filter(Boolean).sort().pop();
+  const nd = getNDays();
   const note = pick === "*"
-    ? "نمایش: فقط بروزترین روز هر نماد — تاریخچهٔ کامل: dropdown نماد یا دکمهٔ 📜 کنار نامش در دیده‌بان لایو"
+    ? `نمایش: بروزترین روز هر نماد${nd > 0 ? " + " + fa(nd) + " روز قبل (کنترل «n روز قبل»)" : " — فقط آخرین دادهٔ هر نماد (n=۰)"}` +
+      " — تاریخچهٔ کامل: dropdown نماد یا دکمهٔ 📜 کنار نامش در دیده‌بان لایو"
     : `نمایش: ${fa(rendered)} از ${fa(total)} سطر` +
       (rendered < total ? " — دکمهٔ «۳۰ سطر بیشتر» برای ادامه" : "");
   document.getElementById("st").textContent =
@@ -482,6 +539,57 @@ const HFIELDS = [
   {en: "mf30_pct",       fa: "ورود پول نسبت به میانگین ۳۰ روزه (٪)", group: "ورود پول"},
   {en: "vol5_pct",       fa: "حجم نسبت به میانگین ۵ روزه (٪)", group: "حجم"},
   {en: "vol30_pct",      fa: "حجم نسبت به میانگین ۳۰ روزه (٪)", group: "حجم"},
+  /* فیلدهای هم‌نام دیده‌بان لایو (رجیستری واحد داشبوردها) — سرور از بانک خام
+     TSETMC می‌سازد؛ نام فارسی‌ها عین GROUPS دیده‌بان است تا پریست/شرطِ
+     ساخته‌شده در هر داشبورد در دیگری هم عیناً کار کند */
+  {en: "last_price",        fa: "آخرین قیمت", group: "قیمت‌ها"},
+  {en: "open_price",        fa: "اولین قیمت", group: "قیمت‌ها"},
+  {en: "yesterday_price",   fa: "قیمت دیروز", group: "قیمت‌ها"},
+  {en: "daily_high",        fa: "بالاترین روز", group: "قیمت‌ها"},
+  {en: "daily_low",         fa: "پایین‌ترین روز", group: "قیمت‌ها"},
+  {en: "min_allowed_price", fa: "کف مجاز", group: "قیمت‌ها"},
+  {en: "max_allowed_price", fa: "سقف مجاز", group: "قیمت‌ها"},
+  {en: "pct_last",          fa: "٪ نوسان لحظه‌ای", group: "قیمت‌ها"},
+  {en: "total_value",       fa: "ارزش کل", group: "مجموع‌ها"},
+  {en: "total_count",       fa: "تعداد معامله کل", group: "مجموع‌ها"},
+  {en: "total_volume",      fa: "حجم کل", group: "حجم"},
+  {en: "real_buy_count",    fa: "تعداد خریدار حقیقی", group: "حقیقی و حقوقی"},
+  {en: "real_sell_count",   fa: "تعداد فروشنده حقیقی", group: "حقیقی و حقوقی"},
+  {en: "legal_buy_count",   fa: "تعداد خریدار حقوقی", group: "حقیقی و حقوقی"},
+  {en: "legal_sell_count",  fa: "تعداد فروشنده حقوقی", group: "حقیقی و حقوقی"},
+  {en: "real_buy_volume",   fa: "حجم خرید حقیقی", group: "حقیقی و حقوقی"},
+  {en: "real_sell_volume",  fa: "حجم فروش حقیقی", group: "حقیقی و حقوقی"},
+  {en: "real_buy_value",    fa: "ارزش خرید حقیقی", group: "حقیقی و حقوقی"},
+  {en: "real_sell_value",   fa: "ارزش فروش حقیقی", group: "حقیقی و حقوقی"},
+  {en: "legal_buy_value",   fa: "ارزش خرید حقوقی", group: "حقیقی و حقوقی"},
+  {en: "legal_sell_value",  fa: "ارزش فروش حقوقی", group: "حقیقی و حقوقی"},
+  {en: "per_capita_buy_real",  fa: "سرانه خرید", group: "سرانه و قدرت خرید"},
+  {en: "per_capita_sell_real", fa: "سرانه فروش", group: "سرانه و قدرت خرید"},
+  {en: "buyer_power",          fa: "قدرت خرید سرانه (حقیقی)", group: "سرانه و قدرت خرید"},
+  {en: "buyer_power_count",    fa: "قدرت خرید تعداد (حقیقی)", group: "سرانه و قدرت خرید"},
+  {en: "real_money_flow",      fa: "ورود/خروج پول حقیقی", group: "ورود پول"},
+  {en: "real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "ورود پول"},
+  {en: "money_flow_ratio_pct",  fa: "نسبت ورود پول ٪", group: "ورود پول"},
+  {en: "mf_ratio_5d_pct",       fa: "نسبت ۵ روزه ورود پول ٪", group: "ورود پول"},
+  {en: "mf_ratio_30d_pct",      fa: "نسبت ۳۰ روزه ورود پول ٪", group: "ورود پول"},
+  {en: "volume_ratio_5d_pct",   fa: "نسبت ۵ روزه حجم ٪", group: "حجم"},
+  {en: "volume_ratio_30d_pct",  fa: "نسبت ۳۰ روزه حجم ٪", group: "حجم"},
+  {en: "buyer_seller_count_ratio", fa: "نسبت تعداد خریدار به فروشنده", group: "سایر"},
+  {en: "code_diff",         fa: "اختلاف کدهای خرید و فروش حقیقی", group: "سایر"},
+  {en: "per_capita_diff",   fa: "اختلاف سرانه خرید و فروش حقیقی", group: "سایر"},
+  {en: "real_value_diff",   fa: "تفاوت ارزش خرید و فروش حقیقی", group: "سایر"},
+  {en: "legal_value_diff",  fa: "تفاوت ارزش خرید و فروش حقوقی", group: "سایر"},
+  {en: "val_avg5",  fa: "میانگین ۵ روزه ارزش معاملات", group: "میانگین‌ها"},
+  {en: "val_avg10", fa: "میانگین ۱۰ روزه ارزش معاملات", group: "میانگین‌ها"},
+  {en: "val_avg20", fa: "میانگین ۲۰ روزه ارزش معاملات", group: "میانگین‌ها"},
+  {en: "val_avg30", fa: "میانگین ۳۰ روزه ارزش معاملات", group: "میانگین‌ها"},
+  {en: "hist_buyer_power",          fa: "قدرت خرید سرانه (حقیقی)", group: "جلسهٔ قبل"},
+  {en: "hist_per_capita_buy_real",  fa: "سرانه خرید", group: "جلسهٔ قبل"},
+  {en: "hist_per_capita_sell_real", fa: "سرانه فروش", group: "جلسهٔ قبل"},
+  {en: "hist_real_money_flow",      fa: "ورود/خروج پول حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_real_buy_count",       fa: "تعداد خریدار حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_real_sell_count",      fa: "تعداد فروشنده حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_total_volume",         fa: "حجم کل", group: "جلسهٔ قبل"},
 ];
 let prevOf = new WeakMap();   // هر سطر روز → سطر روز قبل همان نماد (قدیم→جدید)
 function buildPrevIndex(){
@@ -521,6 +629,27 @@ DashPanels.mountPresetBar("#pf-preset-btns");
 document.getElementById("btn-hrules").onclick = () => DashPanels.open("rules");
 document.getElementById("btn-hpresets").onclick = () => DashPanels.open("presets");
 document.getElementById("btn-hpf").onclick = () => DashPanels.open("pf");
+/* n روز قبل — درخواست کاربر: دیفالت ۱ (آخرین تاریخ + روز قبل تا مقایسه ممکن
+   باشد)، ۰ = فقط آخرین دادهٔ هر نماد، n = آخرین + n روز قبل؛ انتخاب در همین
+   مرورگر ذخیره می‌شود */
+const LS_NDAYS = "history_ndays";
+const getNDays = () => {
+  const v = Number(document.getElementById("ndays").value);
+  return (Number.isFinite(v) && v >= 0) ? Math.min(Math.round(v), 30) : 1;
+};
+try{
+  const nd0 = Number(localStorage.getItem(LS_NDAYS));
+  if (Number.isFinite(nd0) && nd0 >= 0) document.getElementById("ndays").value = nd0;
+}catch(e){ /* localStorage در دسترس نیست */ }
+document.getElementById("ndays").onchange = () => {
+  try{ localStorage.setItem(LS_NDAYS, String(getNDays())); }catch(e){ }
+  loadData();   // پنجرهٔ n روزهٔ تازه — سرور آخرین n+1 روز هر نماد را می‌دهد
+};
+/* دکمهٔ بازگشت — درخواست کاربر: در history و history?symbol و هر پنجره‌ای
+   که باز می‌شود دکمهٔ بازگشت دیفالت باشد (پنجره‌های داشبورد مدیریت هم
+   «✕ بازگشت به جدول» دارند) */
+document.getElementById("btn-back").onclick = () => history.back();
+document.getElementById("hcols-back").onclick = () => { hch.style.display = "none"; };
 loadData();
 </script>
 </body>
