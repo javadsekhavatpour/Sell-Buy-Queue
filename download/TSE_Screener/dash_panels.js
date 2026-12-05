@@ -34,6 +34,23 @@ const LS_RULES  = "pf_rules_v1", LS_RMODE = "pf_rules_mode_v1",
 const PF_ARENA_COLLECT = false;
 const load = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
 const save = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ } };
+/* پیام شناور غیرمودالی — جایگزین alert/confirm/prompt مرورگر (درخواست کاربر
+   ۱۴۰۵-۰۹-۰۹: «هرجایی از این تأییدها میاد کلاً حذف شود … localhost:8017 says») */
+let toastEl = null, toastTimer = null;
+function toast(msg){
+  if (!toastEl){
+    toastEl = document.createElement("div");
+    toastEl.className = "dp-toast";
+    document.body.appendChild(toastEl);
+  }
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2800);
+}
+/* پیام شناور غیرمودالی — جایگزین alert/confirm/prompt مرورگر (درخواست کاربر
+   ۱۴۰۵-۰۹-۰۹: «هرجایی از این تأییدها میاد کلاً حذف شود … localhost:8017 says») */
+
 
 /* ───────── وضعیت مشترک ───────── */
 let adapter = null, viewEl = null, curTab = "rules";
@@ -399,6 +416,12 @@ const CSS = `
 .dp-view{position:fixed;inset:0;z-index:60;background:var(--dp-bg,#eef1f6);
          display:flex;flex-direction:column;overflow:auto;padding:12px 16px}
 .dp-view[hidden]{display:none}
+.dp-toast{position:fixed;bottom:16px;right:16px;z-index:120;background:#28344c;color:#fff;
+          border-radius:8px;padding:9px 16px;font-size:13px;max-width:min(440px,80vw);
+          box-shadow:0 6px 22px rgba(10,20,40,.35);opacity:0;transition:opacity .25s;
+          pointer-events:none}
+.dp-toast.show{opacity:1}
+
 .dp-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .dp-title{background:#4a72c4;color:#fff;border:1px solid #3c5ea8;border-radius:6px;
           padding:6px 18px;font-weight:700;font-size:16px;white-space:nowrap}
@@ -556,35 +579,34 @@ function ensureView(){
   const rulepSel = viewEl.querySelector("#dp-rulep-sel");
   viewEl.querySelector("#dp-rulep-save").addEventListener("click", () => {
     const title = viewEl.querySelector("#dp-rulep-title").value.trim();
-    if (!title){ alert("برای مجموعهٔ شرط عنوان بنویسید"); return; }
-    if (!rules.length){ alert("اول شرط تعریف کنید — لیست شروط خالی است"); return; }
+    if (!title){ toast("برای مجموعهٔ شرط عنوان بنویسید"); return; }
+    if (!rules.length){ toast("اول شرط تعریف کنید — لیست شروط خالی است"); return; }
     rulePresets.push({id: Date.now() + Math.random(), title,
                       rules: JSON.parse(JSON.stringify(rules)), mode: rulesMode});
     persistRulePresets(); renderRulePresets(); renderBars();
     viewEl.querySelector("#dp-rulep-title").value = "";
   });
   viewEl.querySelector("#dp-rulep-load").addEventListener("click", () => {
-    if (!rulepSel.value){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    if (!rulepSel.value){ toast("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
     applyRulePreset(rulepSel.value);
   });
   viewEl.querySelector("#dp-rulep-add").addEventListener("click", () => {
     const p = rulePresets.find(x => String(x.id) === String(rulepSel.value));
-    if (!p){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    if (!p){ toast("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
     rules = rules.concat(JSON.parse(JSON.stringify(p.rules || [])));
     persistRules(); renderRules(); notify();
   });
   viewEl.querySelector("#dp-rulep-upd").addEventListener("click", () => {
     const p = rulePresets.find(x => String(x.id) === String(rulepSel.value));
-    if (!p){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
-    if (!rules.length){ alert("شروط فعلی خالی است — چیزی برای به‌روزرسانی نیست"); return; }
+    if (!p){ toast("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    if (!rules.length){ toast("شروط فعلی خالی است — چیزی برای به‌روزرسانی نیست"); return; }
     p.rules = JSON.parse(JSON.stringify(rules)); p.mode = rulesMode;
     persistRulePresets(); renderRulePresets(); renderBars();
   });
   viewEl.querySelector("#dp-rulep-del").addEventListener("click", () => {
     const i = rulePresets.findIndex(x => String(x.id) === String(rulepSel.value));
-    if (i < 0){ alert("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
-    if (!confirm(`مجموعهٔ شرط «${rulePresets[i].title}» حذف شود؟`)) return;
-    rulePresets.splice(i, 1);
+    if (i < 0){ toast("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
+    rulePresets.splice(i, 1);   // حذف بدون دیالوگ مرورگر (درخواست کاربر)
     persistRulePresets(); renderRulePresets(); renderBars();
   });
   // پرتفوی
@@ -853,7 +875,7 @@ const pageHas = en => (adapter.fields || []).some(f => f.en === en);   // فیل
 function saveColPreset(title, cols){
   title = (title || "").trim() || "پیش‌فرض بی‌عنوان";
   cols = (cols || []).slice();
-  if (!cols.length){ alert("حداقل یک فیلد انتخاب کنید — جدول فعلی ستونی ندارد"); return null; }
+  if (!cols.length){ toast("حداقل یک فیلد انتخاب کنید — جدول فعلی ستونی ندارد"); return null; }
   const p = {id: Date.now() + Math.random(), title, cols};
   presets.push(p);
   persistAll(); renderBars(); notify();
@@ -861,7 +883,7 @@ function saveColPreset(title, cols){
 }
 function updateColPreset(id, cols, title){
   const p = presets.find(x => String(x.id) === String(id));
-  if (!p){ alert("اول یک پریست از فهرست انتخاب کنید"); return false; }
+  if (!p){ toast("اول یک پریست از فهرست انتخاب کنید"); return false; }
   if (Array.isArray(cols) && cols.length) p.cols = cols.slice();
   if (title !== undefined && String(title).trim()) p.title = String(title).trim();
   persistAll(); renderBars(); notify();
@@ -869,9 +891,8 @@ function updateColPreset(id, cols, title){
 }
 function deleteColPreset(id){
   const i = presets.findIndex(x => String(x.id) === String(id));
-  if (i < 0){ alert("اول یک پریست از فهرست انتخاب کنید"); return false; }
-  if (!confirm(`پریست «${presets[i].title || "بی‌عنوان"}» حذف شود؟`)) return false;
-  presets.splice(i, 1);
+  if (i < 0){ toast("اول یک پریست از فهرست انتخاب کنید"); return false; }
+  presets.splice(i, 1);   // حذف بدون دیالوگ مرورگر (درخواست کاربر)
   persistAll(); renderBars(); notify();
   return true;
 }
@@ -938,14 +959,14 @@ function applyColPreset(id){
   if (!p || !adapter.applyCols) return;
   const rc = resolveCols(p.cols);
   if (!rc.cols.length){
-    alert(`هیچ فیلدی از مجموعهٔ «${p.title || "بی‌عنوان"}» در این صفحه قابل اعمال نیست — ` +
+    toast(`هیچ فیلدی از مجموعهٔ «${p.title || "بی‌عنوان"}» در این صفحه قابل اعمال نیست — ` +
           `${(p.cols || []).length} فیلد ذخیره‌شده مربوط به جدول دیگری است ` +
           `(مثل ستون‌های لحظه‌ای دیده‌بان: ${rc.skipped.slice(0, 3).join("، ")})`);
     return;
   }
   adapter.applyCols(rc.cols);
   if (rc.skipped.length)
-    alert(`مجموعهٔ «${p.title || "بی‌عنوان"}» اعمال شد — ${rc.skipped.length} فیلد ` +
+    toast(`مجموعهٔ «${p.title || "بی‌عنوان"}» اعمال شد — ${rc.skipped.length} فیلد ` +
           `در این صفحه موجود نبود و رد شد: ${rc.skipped.slice(0, 4).join("، ")}` +
           `${rc.skipped.length > 4 ? " …" : ""}`);
 }
@@ -1227,6 +1248,8 @@ window.DashPanels = {
   updateColPreset,                    // به‌روزرسانی/تغییرنام پریست ذخیره‌شده
   deleteColPreset,                    // حذف پریست ذخیره‌شده
   currentCols: () => (adapter.cols ? adapter.cols() : []),   // ستون‌های نمایانِ جدول فعلی
+  toast,   // پیام شناور غیرمودالی — جایگزین دیالوگ‌های مرورگر
+  toast,   // پیام شناور غیرمودالی — جایگزین دیالوگ‌های مرورگر
   mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + شروط)
   resolveCols,                        // نگاشت شناسه‌های ستون به معادل همین صفحه
   unifiedFields,                      // رجیستری واحد فیلدها — لیست یکسان همه‌جا
