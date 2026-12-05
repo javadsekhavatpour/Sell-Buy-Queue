@@ -173,13 +173,6 @@ const faOrKey = en => faName(en) || ("«" + en + "» — خارج از رجیس�
    نگهداری: scripts/gen_registry.py این بلوک را از GROUPS/HFIELDS صفحات
    تولید و درج می‌کند — فیلد تازه را در صفحه تعریف کنید و دوباره اجرا کنید. */
 const REGISTRY = [
-  {en: "date_jalali", fa: "تاریخ شمسی", group: "وضعیت بازار"},
-  {en: "fetch_hms", fa: "زمان دقیق", group: "وضعیت بازار"},
-  {en: "symbol", fa: "نماد", group: "وضعیت بازار"},
-  {en: "market_phase", fa: "فاز بازار", group: "وضعیت بازار"},
-  {en: "symbol_status", fa: "وضعیت نماد", group: "وضعیت بازار"},
-  {en: "data_status", fa: "وضعیت داده", group: "وضعیت بازار"},
-  {en: "fetch_error", fa: "خطای دریافت", group: "وضعیت بازار"},
   {en: "last_price", fa: "آخرین قیمت", group: "معاملات"},
   {en: "close_price", fa: "قیمت پایانی", group: "معاملات"},
   {en: "open_price", fa: "اولین قیمت", group: "معاملات"},
@@ -201,6 +194,8 @@ const REGISTRY = [
   {en: "interval_volume", fa: "حجم بازه", group: "معاملات"},
   {en: "interval_value", fa: "ارزش بازه", group: "معاملات"},
   {en: "interval_count", fa: "تعداد بازه", group: "معاملات"},
+  {en: "pct_last", fa: "٪ نوسان لحظه‌ای", group: "معاملات"},
+  {en: "pct_close", fa: "٪ نوسان پایانی", group: "معاملات"},
   {en: "trade_volume", fa: "حجم روز", group: "معاملات"},
   {en: "bid_price_1", fa: "bid_price_1", group: "پنج ردیف خرید"},
   {en: "bid_price_2", fa: "bid_price_2", group: "پنج ردیف خرید"},
@@ -291,8 +286,11 @@ const REGISTRY = [
   {en: "real_buy_pct", fa: "درصد خرید حقیقی از کل", group: "شاخص‌های مشتق"},
   {en: "reaction_pct", fa: "واکنش قیمت (٪)", group: "شاخص‌های مشتق"},
   {en: "hist_close_price", fa: "قیمت پایانی", group: "جلسهٔ قبل"},
+  {en: "hist_pct_last", fa: "٪ نوسان لحظه‌ای", group: "جلسهٔ قبل"},
+  {en: "hist_pct_close", fa: "٪ نوسان پایانی", group: "جلسهٔ قبل"},
   {en: "hist_real_money_flow", fa: "ورود/خروج پول حقیقی", group: "جلسهٔ قبل"},
   {en: "hist_real_money_flow_ratio", fa: "نسبت پول حقیقی", group: "جلسهٔ قبل"},
+  {en: "hist_money_flow_ratio_pct", fa: "نسبت ورود پول ٪", group: "جلسهٔ قبل"},
   {en: "hist_total_value", fa: "ارزش کل", group: "جلسهٔ قبل"},
   {en: "hist_total_volume", fa: "حجم کل", group: "جلسهٔ قبل"},
   {en: "hist_per_capita_buy_real", fa: "سرانه خرید", group: "جلسهٔ قبل"},
@@ -324,8 +322,12 @@ const REGISTRY = [
   {en: "trend_divergence", fa: "واژگونی روند", group: "روند جلسه"},
   {en: "completeness", fa: "داده کامل", group: "کیفیت داده"},
   {en: "missing_count", fa: "فیلدهای مفقود", group: "کیفیت داده"},
-  {en: "pct_last", fa: "٪ نوسان لحظه‌ای", group: "نوسان"},
-  {en: "pct_close", fa: "٪ نوسان پایانی", group: "نوسان"},
+  {en: "date_jalali", fa: "تاریخ شمسی", group: "وضعیت بازار"},
+  {en: "fetch_hms", fa: "زمان دقیق", group: "وضعیت بازار"},
+  {en: "market_phase", fa: "فاز بازار", group: "وضعیت بازار"},
+  {en: "symbol_status", fa: "وضعیت نماد", group: "وضعیت بازار"},
+  {en: "data_status", fa: "وضعیت داده", group: "وضعیت بازار"},
+  {en: "fetch_error", fa: "خطای دریافت", group: "وضعیت بازار"},
 ];
 const unifiedFields = () => REGISTRY.slice();
 /* فیلدهای عددی — برای دراپ‌داون شروط؛ از رجیستری واحد (لیست یکسان در همهٔ

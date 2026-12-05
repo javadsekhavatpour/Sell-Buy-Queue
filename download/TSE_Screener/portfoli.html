@@ -116,8 +116,8 @@
   /* نشان Δ مقایسهٔ امروز(از ابتدای جلسه) با جلسهٔ قبل — در سلول سطر جاریِ همان
      فیلد (خواست کاربر: «فلش‌ها در سطر جاری، نه سطر جلسهٔ قبل») */
   .cmp{font-size:9.5px;opacity:.9;white-space:nowrap}
-  /* سایز فلش (درخواست کاربر): سایز ۱ = بدون تغییرِ جهت نسبت به جلسهٔ قبل؛
-     سایز ۲ (درشت، .s2) = تغییر در مقایسه با جلسهٔ قبل (عبور/تعمیق/وارونگی) */
+  /* سایز فلش (جدول سایزها — بازخورد کاربر ۱۴۰۵-۰۹-۰۹): سایز ۱ = علامت امروز
+     همان علامت دیروز (با هر عمق)؛ سایز ۲ (درشت، .s2) = فقط وارونگیِ علامت */
   .cmp .s2{font-size:28.5px;line-height:1;vertical-align:middle}
   /* فلش زرد «تغییر وضعیت» (درخواست کاربر): اگر جهتِ مقایسه در طول جلسه عوض شد
      (مثلاً حجم از زیرِ دیروز گذشت) یا علامتِ مقدار امروز با دیروز برعکس شد
@@ -276,17 +276,18 @@
   طول پنجره با ورودی «N روند» در نوار بالا تنظیم می‌شود (۱۰ تا ۳۰ نمونه؛
   پیش‌فرض ۲۰) و در همین مرورگر ذخیره می‌ماند. ستون «واژگونی روند» عامل
   هایلایت را با ذکر شاخص نشان می‌دهد.</p>
-  <p><b>فلش‌ها، سایز و ریبون زرد (قواعد ۱۴۰۵-۰۹-۰۸):</b> جهت هر فلش همیشه
-  هم‌جهت با علامتِ مقدار است — ورود پول منفی یعنی ▼ حتی اگر نسبت به دیروز
-  کمتر منفی شده باشد؛ مثبت یعنی ▲ (برای حجم/ارزش تجمعی که علامت ندارند، جهت =
-  اختلاف با دیروز). <b>سایز ۱</b> = وضعیت نسبت به جلسهٔ قبل عوض نشده (همان
-  علامت، تعمیق نشده)؛ <b>سایز ۲</b> (فلش درشت) = تغییر در مقایسه با جلسهٔ قبل
-  (وارونگیِ علامت یا تعمیقِ همان جهت). قیمت پایانی: سایز ۲ فقط وقتی جهتِ امروز
-  خلاف جهتِ جلسهٔ قبل باشد (جهتِ دیروز از سرور می‌آید). سرانهٔ خرید: هم‌زمان با
-  سرانهٔ فروشِ امروز و با دیروزِ خودش سنجیده می‌شود — غالب و بهتر از دیروز =
-  ▲ درشت (سایز ۲)، غالب ولی نه بهتر از دیروز = ▲ کوچک (سایز ۱)، غلبهٔ فروش و
-  بدتر از دیروز = ▼ درشت. ورود پول منفیِ امروز در برابر منفیِ دیروز: اگر
-  عمقش بیشتر شده سایز ۲، وگرنه سایز ۱ — و فلش در هر دو حالت ▼ است، نه ▲.
+  <p><b>فلش‌ها، سایز و ریبون زرد (قواعد ۱۴۰۵-۰۹-۰۸ + جدول سایزهای ۱۴۰۵-۰۹-۰۹):</b>
+  جهت هر فلش همیشه هم‌جهت با علامتِ مقدار است — ورود پول منفی یعنی ▼ حتی اگر
+  نسبت به دیروز کمتر منفی شده باشد؛ مثبت یعنی ▲ (برای حجم/ارزش تجمعی که علامت
+  ندارند، جهت = اختلاف با دیروز). <b>سایز ۱</b> = علامتِ امروز همان علامتِ
+  دیروز است — چه عمقش بیشتر شده چه کمتر (منفی→منفی و مثبت→مثبت همیشه سایز ۱)؛
+  <b>سایز ۲</b> (فلش درشت) فقط وارونگیِ علامت نسبت به جلسهٔ قبل: منفی→مثبت =
+  ▲ درشت سبز، مثبت→منفی = ▼ درشت قرمز. رنگ نشان برای فیلدهای علامت‌دار =
+  علامتِ مقدارِ امروز: منفی → قرمز حتی اگر بهتر از دیروز شده باشد، مثبت → سبز
+  حتی اگر بدتر شده باشد. قیمت پایانی: سایز ۲ فقط وقتی جهتِ امروز خلاف جهتِ
+  جلسهٔ قبل باشد (جهتِ دیروز از سرور می‌آید). سرانهٔ خرید: وارونگیِ غلبه نسبت
+  به دیروز = سایز ۲؛ غلبهٔ همان‌جهت با هر عمق = سایز ۱. برای حجم/ارزش تجمعی
+  که «جهتِ دیروز» برایشان داده‌ای وجود ندارد، سایز ۲ = بیشتر از دیروز (عبور).
   ریبون زرد یعنی تغییر وضعیت در طول همین جلسه (ردیابی sessState) یا وارونگی
   نسبت به دیروز.</p>
   <p><b>روند «خنثی» و چشمک‌زن:</b> برچسب روند از رگرسیون سری بازه‌ای با
@@ -342,14 +343,14 @@
   خریدار به فروشنده» حالا برای جلسهٔ قبل هم محاسبه و قابل شروط/مقایسه‌اند.</p>
 </footer>
 
-<script src="dash_panels.js?v=7"></script>
+<script src="dash_panels.js?v=8"></script>
 <script>
 "use strict";
 /* ───────── دادهٔ نمادها (از config/symbols.json پروژه تزریق می‌شود) ───────── */
 const SYMBOLS = [{"name": "سرود", "ins_code": "11964419322927535", "market_label": "سهام عادی", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "دابور", "ins_code": "61332057061846617", "market_label": "سهام عادی", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "اهرم", "ins_code": "17914401175772326", "market_label": "صندوق ETF سهامی", "instrument_type": "صندوق سهامی", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "ریتون", "ins_code": "14035144070182412", "market_label": "صندوق کالای طلا", "instrument_type": "صندوق کالای طلا", "trading_hours": {"pre_open": ["11:30", "12:00"], "continuous": ["12:00", "18:00"]}, "days": "شنبه تا چهارشنبه"}, {"name": "فسوژ", "ins_code": "56375665074210467", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "سیسکو", "ins_code": "5286237676293152", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "کاما", "ins_code": "4942127026063388", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "صبا", "ins_code": "33938004134399485", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "پخش", "ins_code": "12638840758449459", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "کپارس", "ins_code": "9698674686691945", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "رانیز", "ins_code": "13386281759834677", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "دلر", "ins_code": "4384288570322406", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "کلوند", "ins_code": "32678431934327184", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "دبالک", "ins_code": "71510396252618330", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "غدانه", "ins_code": "8234855558996646", "market_label": "بازار فرابورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}, {"name": "سفانو", "ins_code": "4528607775462304", "market_label": "بازار بورس", "instrument_type": "سهم", "trading_hours": {"pre_open": ["08:45", "09:00"], "continuous": ["09:00", "12:30"]}, "days": "شنبه تا چهارشنبه"}];
 
 /* ───────── هدرها — دقیقاً از شیت اصلی گزارش داشبورد (excel_report.py) ───────── */
-const GROUPS = [{"title":"وضعیت بازار","cols":[{"fa":"تاریخ شمسی","en":"date_jalali"},{"fa":"زمان دقیق","en":"fetch_hms"},{"fa":"نماد","en":"symbol"},{"fa":"فاز بازار","en":"market_phase"},{"fa":"وضعیت نماد","en":"symbol_status"},{"fa":"وضعیت داده","en":"data_status"},{"fa":"خطای دریافت","en":"fetch_error"}]},{"title":"معاملات","cols":[{"fa":"آخرین قیمت","en":"last_price"},{"fa":"قیمت پایانی","en":"close_price"},{"fa":"اولین قیمت","en":"open_price"},{"fa":"قیمت دیروز","en":"yesterday_price"},{"fa":"بالاترین روز","en":"daily_high"},{"fa":"پایین‌ترین روز","en":"daily_low"},{"fa":"کف مجاز","en":"min_allowed_price"},{"fa":"سقف مجاز","en":"max_allowed_price"},{"fa":"بهترین خرید","en":"best_bid"},{"fa":"حجم خرید","en":"bid_volume"},{"fa":"بهترین فروش","en":"best_ask"},{"fa":"حجم فروش","en":"ask_volume"},{"fa":"تعداد سفارش خرید","en":"buy_order_count"},{"fa":"تعداد سفارش فروش","en":"sell_order_count"},{"fa":"حجم کل","en":"total_volume"},{"fa":"ارزش کل","en":"total_value"},{"fa":"تعداد معامله کل","en":"total_count"},{"fa":"حجم مبنا","en":"volume_basis"},{"fa":"حجم بازه","en":"interval_volume"},{"fa":"ارزش بازه","en":"interval_value"},{"fa":"تعداد بازه","en":"interval_count"}]},{"title":"پنج ردیف خرید","cols":[{"fa":"bid_price_1","en":"bid_price_1"},{"fa":"bid_price_2","en":"bid_price_2"},{"fa":"bid_price_3","en":"bid_price_3"},{"fa":"bid_price_4","en":"bid_price_4"},{"fa":"bid_price_5","en":"bid_price_5"},{"fa":"bid_vol_1","en":"bid_vol_1"},{"fa":"bid_vol_2","en":"bid_vol_2"},{"fa":"bid_vol_3","en":"bid_vol_3"},{"fa":"bid_vol_4","en":"bid_vol_4"},{"fa":"bid_vol_5","en":"bid_vol_5"},{"fa":"bid_count_1","en":"bid_count_1"},{"fa":"bid_count_2","en":"bid_count_2"},{"fa":"bid_count_3","en":"bid_count_3"},{"fa":"bid_count_4","en":"bid_count_4"},{"fa":"bid_count_5","en":"bid_count_5"}]},{"title":"پنج ردیف فروش","cols":[{"fa":"ask_price_1","en":"ask_price_1"},{"fa":"ask_price_2","en":"ask_price_2"},{"fa":"ask_price_3","en":"ask_price_3"},{"fa":"ask_price_4","en":"ask_price_4"},{"fa":"ask_price_5","en":"ask_price_5"},{"fa":"ask_vol_1","en":"ask_vol_1"},{"fa":"ask_vol_2","en":"ask_vol_2"},{"fa":"ask_vol_3","en":"ask_vol_3"},{"fa":"ask_vol_4","en":"ask_vol_4"},{"fa":"ask_vol_5","en":"ask_vol_5"},{"fa":"ask_count_1","en":"ask_count_1"},{"fa":"ask_count_2","en":"ask_count_2"},{"fa":"ask_count_3","en":"ask_count_3"},{"fa":"ask_count_4","en":"ask_count_4"},{"fa":"ask_count_5","en":"ask_count_5"}]},{"title":"حقیقی/حقوقی","cols":[{"fa":"تعداد خریدار حقیقی","en":"real_buy_count"},{"fa":"حجم خرید حقیقی","en":"real_buy_volume"},{"fa":"ارزش خرید حقیقی","en":"real_buy_value"},{"fa":"تعداد فروشنده حقیقی","en":"real_sell_count"},{"fa":"حجم فروش حقیقی","en":"real_sell_volume"},{"fa":"ارزش فروش حقیقی","en":"real_sell_value"},{"fa":"تعداد خریدار حقوقی","en":"legal_buy_count"},{"fa":"حجم خرید حقوقی","en":"legal_buy_volume"},{"fa":"ارزش خرید حقوقی","en":"legal_buy_value"},{"fa":"تعداد فروشنده حقوقی","en":"legal_sell_count"},{"fa":"حجم فروش حقوقی","en":"legal_sell_volume"},{"fa":"ارزش فروش حقوقی","en":"legal_sell_value"},{"fa":"حجم خرید حقیقی بازه","en":"interval_real_buy_volume"},{"fa":"حجم فروش حقیقی بازه","en":"interval_real_sell_volume"}]},{"title":"تغییرات","cols":[{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"per_capita_diff"},{"fa":"تفاوت ارزش خرید و فروش حقیقی","en":"real_value_diff"},{"fa":"تفاوت ارزش خرید و فروش حقوقی","en":"legal_value_diff"}]},{"title":"شاخص‌های مشتق","cols":[{"fa":"قدرت خرید تعداد (حقیقی)","en":"buyer_power_count"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"buyer_power"},{"fa":"سرانه خرید","en":"per_capita_buy_real"},{"fa":"سرانه فروش","en":"per_capita_sell_real"},{"fa":"ورود/خروج پول حقیقی","en":"real_money_flow"},{"fa":"نسبت پول حقیقی","en":"real_money_flow_ratio"},{"fa":"نسبت ورود پول ٪","en":"money_flow_ratio_pct"},{"fa":"نسبت ۵ روزه ورود پول ٪","en":"mf_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه ورود پول ٪","en":"mf_ratio_30d_pct"},{"fa":"نسبت ۵ روزه حجم ٪","en":"volume_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه حجم ٪","en":"volume_ratio_30d_pct"},{"fa":"از نظر مبلغ خرید یا فروش","en":"buy_sell_amount_side"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"buyer_seller_count_ratio"},{"fa":"امتیاز واکنش قیمت","en":"price_reaction_score"},{"fa":"میانگین ۵ روزه ورود پول (ریال)","en":"flow_avg5_rial"},{"fa":"میانگین ۱۰ روزه ورود پول (ریال)","en":"flow_avg10_rial"},{"fa":"میانگین ۲۰ روزه ورود پول (ریال)","en":"flow_avg20_rial"},{"fa":"میانگین ۳۰ روزه ورود پول (ریال)","en":"flow_avg30_rial"},{"fa":"میانگین ۵ روزه حجم (سهم)","en":"vol_avg5"},{"fa":"میانگین ۱۰ روزه حجم (سهم)","en":"vol_avg10"},{"fa":"میانگین ۲۰ روزه حجم (سهم)","en":"vol_avg20"},{"fa":"میانگین ۳۰ روزه حجم (سهم)","en":"vol_avg30"},{"fa":"میانگین ۵ روزه ارزش معاملات","en":"val_avg5"},{"fa":"میانگین ۱۰ روزه ارزش معاملات","en":"val_avg10"},{"fa":"میانگین ۲۰ روزه ارزش معاملات","en":"val_avg20"},{"fa":"میانگین ۳۰ روزه ارزش معاملات","en":"val_avg30"},{"fa":"میانگین قدرت خرید ۵ روز","en":"buy_power_avg5"},{"fa":"میانگین قدرت خرید ۱۰ روز","en":"buy_power_avg10"},{"fa":"میانگین قدرت خرید ۲۰ روز","en":"buy_power_avg20"},{"fa":"میانگین قدرت خرید ۳۰ روز","en":"buy_power_avg30"}]},{"title":"جلسهٔ قبل","cols":[{"fa":"قیمت پایانی","en":"hist_close_price"},{"fa":"ورود/خروج پول حقیقی","en":"hist_real_money_flow"},{"fa":"نسبت پول حقیقی","en":"hist_real_money_flow_ratio"},{"fa":"ارزش کل","en":"hist_total_value"},{"fa":"حجم کل","en":"hist_total_volume"},{"fa":"سرانه خرید","en":"hist_per_capita_buy_real"},{"fa":"سرانه فروش","en":"hist_per_capita_sell_real"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"hist_buyer_power"},{"fa":"تعداد خریدار حقیقی","en":"hist_real_buy_count"},{"fa":"تعداد فروشنده حقیقی","en":"hist_real_sell_count"},{"fa":"قدرت خرید تعداد (حقیقی)","en":"hist_buyer_power_count"},{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"hist_code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"hist_per_capita_diff"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"hist_buyer_seller_count_ratio"},{"fa":"میانگین ۵ روزه ورود پول (ریال)","en":"flow_avg5_rial"},{"fa":"میانگین ۱۰ روزه ورود پول (ریال)","en":"flow_avg10_rial"},{"fa":"میانگین ۲۰ روزه ورود پول (ریال)","en":"flow_avg20_rial"},{"fa":"میانگین ۳۰ روزه ورود پول (ریال)","en":"flow_avg30_rial"},{"fa":"میانگین ۵ روزه حجم (سهم)","en":"vol_avg5"},{"fa":"میانگین ۱۰ روزه حجم (سهم)","en":"vol_avg10"},{"fa":"میانگین ۲۰ روزه حجم (سهم)","en":"vol_avg20"},{"fa":"میانگین ۳۰ روزه حجم (سهم)","en":"vol_avg30"},{"fa":"میانگین ۵ روزه ارزش معاملات","en":"val_avg5"},{"fa":"میانگین ۱۰ روزه ارزش معاملات","en":"val_avg10"},{"fa":"میانگین ۲۰ روزه ارزش معاملات","en":"val_avg20"},{"fa":"میانگین ۳۰ روزه ارزش معاملات","en":"val_avg30"},{"fa":"میانگین قدرت خرید ۵ روز","en":"buy_power_avg5"},{"fa":"میانگین قدرت خرید ۱۰ روز","en":"buy_power_avg10"},{"fa":"میانگین قدرت خرید ۲۰ روز","en":"buy_power_avg20"},{"fa":"میانگین قدرت خرید ۳۰ روز","en":"buy_power_avg30"}]},{"title":"روند جلسه","cols":[{"fa":"میانگین نسبت ورود پول (N نمادهٔ اخیر)","en":"flow_ratio_recent_avg"},{"fa":"میانگین وزنی ارزش معاملات از ابتدای جلسه","en":"avg_session_total_value"},{"fa":"میانگین وزنی سرانه خرید از ابتدای جلسه","en":"avg_session_per_capita_buy"},{"fa":"میانگین وزنی سرانه فروش از ابتدای جلسه","en":"avg_session_per_capita_sell"},{"fa":"میانگین وزنی قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"avg_session_buyer_power"},{"fa":"میانگین وزنی تعداد خریدار حقیقی از ابتدای جلسه","en":"avg_session_real_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقیقی از ابتدای جلسه","en":"avg_session_real_sell_count"},{"fa":"میانگین وزنی تعداد خریدار حقوقی از ابتدای جلسه","en":"avg_session_legal_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقوقی از ابتدای جلسه","en":"avg_session_legal_sell_count"},{"fa":"میانگین وزنی ارزش خرید حقیقی از ابتدای جلسه","en":"avg_session_real_buy_value"},{"fa":"میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه","en":"avg_session_real_sell_value"},{"fa":"روند ورود پول از ابتدای جلسه","en":"trend_flow_session"},{"fa":"روند ورود پول (N نمادهٔ اخیر)","en":"trend_flow_recent"},{"fa":"روند قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"trend_power_session"},{"fa":"روند قدرت خرید سرانه (حقیقی) (N نمادهٔ اخیر)","en":"trend_power_recent"},{"fa":"روند نوسان قیمت پایانی","en":"trend_price_volatility"},{"fa":"روند پول حقیقی","en":"trend_flow_volatility"},{"fa":"واژگونی روند","en":"trend_divergence"}]},{"title":"کیفیت داده","cols":[{"fa":"داده کامل","en":"completeness"},{"fa":"فیلدهای مفقود","en":"missing_count"}]},{"title":"نوسان","cols":[{"fa":"٪ نوسان لحظه‌ای","en":"pct_last"},{"fa":"٪ نوسان پایانی","en":"pct_close"}]}];
+const GROUPS = [{"title":"معاملات","cols":[{"fa":"آخرین قیمت","en":"last_price"},{"fa":"قیمت پایانی","en":"close_price"},{"fa":"اولین قیمت","en":"open_price"},{"fa":"قیمت دیروز","en":"yesterday_price"},{"fa":"بالاترین روز","en":"daily_high"},{"fa":"پایین‌ترین روز","en":"daily_low"},{"fa":"کف مجاز","en":"min_allowed_price"},{"fa":"سقف مجاز","en":"max_allowed_price"},{"fa":"بهترین خرید","en":"best_bid"},{"fa":"حجم خرید","en":"bid_volume"},{"fa":"بهترین فروش","en":"best_ask"},{"fa":"حجم فروش","en":"ask_volume"},{"fa":"تعداد سفارش خرید","en":"buy_order_count"},{"fa":"تعداد سفارش فروش","en":"sell_order_count"},{"fa":"حجم کل","en":"total_volume"},{"fa":"ارزش کل","en":"total_value"},{"fa":"تعداد معامله کل","en":"total_count"},{"fa":"حجم مبنا","en":"volume_basis"},{"fa":"حجم بازه","en":"interval_volume"},{"fa":"ارزش بازه","en":"interval_value"},{"fa":"تعداد بازه","en":"interval_count"},{"fa":"٪ نوسان لحظه‌ای","en":"pct_last"},{"fa":"٪ نوسان پایانی","en":"pct_close"}]},{"title":"پنج ردیف خرید","cols":[{"fa":"bid_price_1","en":"bid_price_1"},{"fa":"bid_price_2","en":"bid_price_2"},{"fa":"bid_price_3","en":"bid_price_3"},{"fa":"bid_price_4","en":"bid_price_4"},{"fa":"bid_price_5","en":"bid_price_5"},{"fa":"bid_vol_1","en":"bid_vol_1"},{"fa":"bid_vol_2","en":"bid_vol_2"},{"fa":"bid_vol_3","en":"bid_vol_3"},{"fa":"bid_vol_4","en":"bid_vol_4"},{"fa":"bid_vol_5","en":"bid_vol_5"},{"fa":"bid_count_1","en":"bid_count_1"},{"fa":"bid_count_2","en":"bid_count_2"},{"fa":"bid_count_3","en":"bid_count_3"},{"fa":"bid_count_4","en":"bid_count_4"},{"fa":"bid_count_5","en":"bid_count_5"}]},{"title":"پنج ردیف فروش","cols":[{"fa":"ask_price_1","en":"ask_price_1"},{"fa":"ask_price_2","en":"ask_price_2"},{"fa":"ask_price_3","en":"ask_price_3"},{"fa":"ask_price_4","en":"ask_price_4"},{"fa":"ask_price_5","en":"ask_price_5"},{"fa":"ask_vol_1","en":"ask_vol_1"},{"fa":"ask_vol_2","en":"ask_vol_2"},{"fa":"ask_vol_3","en":"ask_vol_3"},{"fa":"ask_vol_4","en":"ask_vol_4"},{"fa":"ask_vol_5","en":"ask_vol_5"},{"fa":"ask_count_1","en":"ask_count_1"},{"fa":"ask_count_2","en":"ask_count_2"},{"fa":"ask_count_3","en":"ask_count_3"},{"fa":"ask_count_4","en":"ask_count_4"},{"fa":"ask_count_5","en":"ask_count_5"}]},{"title":"حقیقی/حقوقی","cols":[{"fa":"تعداد خریدار حقیقی","en":"real_buy_count"},{"fa":"حجم خرید حقیقی","en":"real_buy_volume"},{"fa":"ارزش خرید حقیقی","en":"real_buy_value"},{"fa":"تعداد فروشنده حقیقی","en":"real_sell_count"},{"fa":"حجم فروش حقیقی","en":"real_sell_volume"},{"fa":"ارزش فروش حقیقی","en":"real_sell_value"},{"fa":"تعداد خریدار حقوقی","en":"legal_buy_count"},{"fa":"حجم خرید حقوقی","en":"legal_buy_volume"},{"fa":"ارزش خرید حقوقی","en":"legal_buy_value"},{"fa":"تعداد فروشنده حقوقی","en":"legal_sell_count"},{"fa":"حجم فروش حقوقی","en":"legal_sell_volume"},{"fa":"ارزش فروش حقوقی","en":"legal_sell_value"},{"fa":"حجم خرید حقیقی بازه","en":"interval_real_buy_volume"},{"fa":"حجم فروش حقیقی بازه","en":"interval_real_sell_volume"}]},{"title":"تغییرات","cols":[{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"per_capita_diff"},{"fa":"تفاوت ارزش خرید و فروش حقیقی","en":"real_value_diff"},{"fa":"تفاوت ارزش خرید و فروش حقوقی","en":"legal_value_diff"}]},{"title":"شاخص‌های مشتق","cols":[{"fa":"قدرت خرید تعداد (حقیقی)","en":"buyer_power_count"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"buyer_power"},{"fa":"سرانه خرید","en":"per_capita_buy_real"},{"fa":"سرانه فروش","en":"per_capita_sell_real"},{"fa":"ورود/خروج پول حقیقی","en":"real_money_flow"},{"fa":"نسبت پول حقیقی","en":"real_money_flow_ratio"},{"fa":"نسبت ورود پول ٪","en":"money_flow_ratio_pct"},{"fa":"نسبت ۵ روزه ورود پول ٪","en":"mf_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه ورود پول ٪","en":"mf_ratio_30d_pct"},{"fa":"نسبت ۵ روزه حجم ٪","en":"volume_ratio_5d_pct"},{"fa":"نسبت ۳۰ روزه حجم ٪","en":"volume_ratio_30d_pct"},{"fa":"از نظر مبلغ خرید یا فروش","en":"buy_sell_amount_side"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"buyer_seller_count_ratio"},{"fa":"امتیاز واکنش قیمت","en":"price_reaction_score"},{"fa":"میانگین ۵ روزه ورود پول (ریال)","en":"flow_avg5_rial"},{"fa":"میانگین ۱۰ روزه ورود پول (ریال)","en":"flow_avg10_rial"},{"fa":"میانگین ۲۰ روزه ورود پول (ریال)","en":"flow_avg20_rial"},{"fa":"میانگین ۳۰ روزه ورود پول (ریال)","en":"flow_avg30_rial"},{"fa":"میانگین ۵ روزه حجم (سهم)","en":"vol_avg5"},{"fa":"میانگین ۱۰ روزه حجم (سهم)","en":"vol_avg10"},{"fa":"میانگین ۲۰ روزه حجم (سهم)","en":"vol_avg20"},{"fa":"میانگین ۳۰ روزه حجم (سهم)","en":"vol_avg30"},{"fa":"میانگین ۵ روزه ارزش معاملات","en":"val_avg5"},{"fa":"میانگین ۱۰ روزه ارزش معاملات","en":"val_avg10"},{"fa":"میانگین ۲۰ روزه ارزش معاملات","en":"val_avg20"},{"fa":"میانگین ۳۰ روزه ارزش معاملات","en":"val_avg30"},{"fa":"میانگین قدرت خرید ۵ روز","en":"buy_power_avg5"},{"fa":"میانگین قدرت خرید ۱۰ روز","en":"buy_power_avg10"},{"fa":"میانگین قدرت خرید ۲۰ روز","en":"buy_power_avg20"},{"fa":"میانگین قدرت خرید ۳۰ روز","en":"buy_power_avg30"}]},{"title":"جلسهٔ قبل","cols":[{"fa":"قیمت پایانی","en":"hist_close_price"},{"fa":"٪ نوسان لحظه‌ای","en":"hist_pct_last"},{"fa":"٪ نوسان پایانی","en":"hist_pct_close"},{"fa":"ورود/خروج پول حقیقی","en":"hist_real_money_flow"},{"fa":"نسبت پول حقیقی","en":"hist_real_money_flow_ratio"},{"fa":"نسبت ورود پول ٪","en":"hist_money_flow_ratio_pct"},{"fa":"ارزش کل","en":"hist_total_value"},{"fa":"حجم کل","en":"hist_total_volume"},{"fa":"سرانه خرید","en":"hist_per_capita_buy_real"},{"fa":"سرانه فروش","en":"hist_per_capita_sell_real"},{"fa":"قدرت خرید سرانه (حقیقی)","en":"hist_buyer_power"},{"fa":"تعداد خریدار حقیقی","en":"hist_real_buy_count"},{"fa":"تعداد فروشنده حقیقی","en":"hist_real_sell_count"},{"fa":"قدرت خرید تعداد (حقیقی)","en":"hist_buyer_power_count"},{"fa":"اختلاف کدهای خرید و فروش حقیقی","en":"hist_code_diff"},{"fa":"اختلاف سرانه خرید و فروش حقیقی","en":"hist_per_capita_diff"},{"fa":"نسبت تعداد خریدار به فروشنده","en":"hist_buyer_seller_count_ratio"},{"fa":"میانگین ۵ روزه ورود پول (ریال)","en":"flow_avg5_rial"},{"fa":"میانگین ۱۰ روزه ورود پول (ریال)","en":"flow_avg10_rial"},{"fa":"میانگین ۲۰ روزه ورود پول (ریال)","en":"flow_avg20_rial"},{"fa":"میانگین ۳۰ روزه ورود پول (ریال)","en":"flow_avg30_rial"},{"fa":"میانگین ۵ روزه حجم (سهم)","en":"vol_avg5"},{"fa":"میانگین ۱۰ روزه حجم (سهم)","en":"vol_avg10"},{"fa":"میانگین ۲۰ روزه حجم (سهم)","en":"vol_avg20"},{"fa":"میانگین ۳۰ روزه حجم (سهم)","en":"vol_avg30"},{"fa":"میانگین ۵ روزه ارزش معاملات","en":"val_avg5"},{"fa":"میانگین ۱۰ روزه ارزش معاملات","en":"val_avg10"},{"fa":"میانگین ۲۰ روزه ارزش معاملات","en":"val_avg20"},{"fa":"میانگین ۳۰ روزه ارزش معاملات","en":"val_avg30"},{"fa":"میانگین قدرت خرید ۵ روز","en":"buy_power_avg5"},{"fa":"میانگین قدرت خرید ۱۰ روز","en":"buy_power_avg10"},{"fa":"میانگین قدرت خرید ۲۰ روز","en":"buy_power_avg20"},{"fa":"میانگین قدرت خرید ۳۰ روز","en":"buy_power_avg30"}]},{"title":"روند جلسه","cols":[{"fa":"میانگین نسبت ورود پول (N نمادهٔ اخیر)","en":"flow_ratio_recent_avg"},{"fa":"میانگین وزنی ارزش معاملات از ابتدای جلسه","en":"avg_session_total_value"},{"fa":"میانگین وزنی سرانه خرید از ابتدای جلسه","en":"avg_session_per_capita_buy"},{"fa":"میانگین وزنی سرانه فروش از ابتدای جلسه","en":"avg_session_per_capita_sell"},{"fa":"میانگین وزنی قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"avg_session_buyer_power"},{"fa":"میانگین وزنی تعداد خریدار حقیقی از ابتدای جلسه","en":"avg_session_real_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقیقی از ابتدای جلسه","en":"avg_session_real_sell_count"},{"fa":"میانگین وزنی تعداد خریدار حقوقی از ابتدای جلسه","en":"avg_session_legal_buy_count"},{"fa":"میانگین وزنی تعداد فروشنده حقوقی از ابتدای جلسه","en":"avg_session_legal_sell_count"},{"fa":"میانگین وزنی ارزش خرید حقیقی از ابتدای جلسه","en":"avg_session_real_buy_value"},{"fa":"میانگین وزنی ارزش فروش حقیقی از ابتدای جلسه","en":"avg_session_real_sell_value"},{"fa":"روند ورود پول از ابتدای جلسه","en":"trend_flow_session"},{"fa":"روند ورود پول (N نمادهٔ اخیر)","en":"trend_flow_recent"},{"fa":"روند قدرت خرید سرانه (حقیقی) از ابتدای جلسه","en":"trend_power_session"},{"fa":"روند قدرت خرید سرانه (حقیقی) (N نمادهٔ اخیر)","en":"trend_power_recent"},{"fa":"روند نوسان قیمت پایانی","en":"trend_price_volatility"},{"fa":"روند پول حقیقی","en":"trend_flow_volatility"},{"fa":"واژگونی روند","en":"trend_divergence"}]},{"title":"کیفیت داده","cols":[{"fa":"داده کامل","en":"completeness"},{"fa":"فیلدهای مفقود","en":"missing_count"}]},{"title":"وضعیت بازار","cols":[{"fa":"تاریخ شمسی","en":"date_jalali"},{"fa":"زمان دقیق","en":"fetch_hms"},{"fa":"فاز بازار","en":"market_phase"},{"fa":"وضعیت نماد","en":"symbol_status"},{"fa":"وضعیت داده","en":"data_status"},{"fa":"خطای دریافت","en":"fetch_error"}]}];
 const DEFAULT_VISIBLE = ["symbol", "date_jalali", "fetch_hms", "market_phase", "symbol_status", "last_price", "close_price", "pct_last", "pct_close", "best_bid", "bid_volume", "best_ask", "ask_volume", "total_volume", "total_value", "buyer_power_count", "buyer_power", "per_capita_buy_real", "per_capita_sell_real", "real_money_flow", "real_money_flow_ratio", "money_flow_ratio_pct", "mf_ratio_5d_pct", "volume_ratio_5d_pct", "volume_ratio_30d_pct", "buy_sell_amount_side", "buyer_seller_count_ratio", "price_reaction_score", "data_status", "flow_ratio_recent_avg", "trend_flow_session", "trend_flow_recent", "trend_divergence"];
 
 /* ───────── وضعیت ───────── */
@@ -378,7 +379,8 @@ const AVERAGES = new Set(["flow_avg5_rial","flow_avg10_rial","flow_avg20_rial",
    مقدارِ سطر دوم از r.hist_vals با کلید اصلی (hist_total_value ← total_value)؛
    در رندر colPlan آن‌ها را در ستونِ فیلد اصلی ادغام می‌کند */
 const HIST_ONLY = new Set(["hist_close_price","hist_real_money_flow",
-  "hist_real_money_flow_ratio","hist_total_value","hist_total_volume",
+  "hist_real_money_flow_ratio","hist_money_flow_ratio_pct",
+  "hist_pct_last","hist_pct_close","hist_total_value","hist_total_volume",
   "hist_per_capita_buy_real","hist_per_capita_sell_real","hist_buyer_power",
   "hist_real_buy_count","hist_real_sell_count","hist_buyer_power_count",
   "hist_code_diff","hist_per_capita_diff","hist_buyer_seller_count_ratio"]);
@@ -410,6 +412,9 @@ const HIST_AFTER = {
   hist_buyer_power_count:"buyer_power_count", hist_code_diff:"code_diff",
   hist_per_capita_diff:"per_capita_diff",
   hist_buyer_seller_count_ratio:"buyer_seller_count_ratio",
+  /* فیلدهای تازهٔ گروه «جلسهٔ قبل» (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) */
+  hist_pct_last:"pct_last", hist_pct_close:"pct_close",
+  hist_money_flow_ratio_pct:"money_flow_ratio_pct",
 };
 let visible = (load(LS.cols) || DEFAULT_VISIBLE.slice());
 // سطرهای «جلسهٔ قبل» با کنترل «n روز قبل» نوار ابزار روشن/خاموش می‌شوند —
@@ -492,13 +497,15 @@ const TREND_VAL = {"trend_flow_session": "trend_flow_session_val",
                    "trend_power_recent":  "trend_power_recent_val"};
 
 /* مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل» — نشان در سطر جاری می‌نشیند.
-   قواعد نسخهٔ ۱۴۰۵-۰۹-۰۸ (درخواست کاربر):
+   قواعد نسخهٔ ۱۴۰۵-۰۹-۰۸ + جدول سایزها (بازخورد کاربر ۱۴۰۵-۰۹-۰۹):
    • جهت فلش همیشه هم‌جهت با علامتِ مقدار است: ورود پول/نسبت/قدرتِ منفی → ▼ حتی
      اگر نسبت به دیروز کمتر منفی شده باشد؛ مثبت → ▲ (درخواست #۱ و #۴).
      فیلدهای بی‌علامت (حجم/ارزش تجمعی، سرانهٔ فروش) جهت = علامتِ اختلاف با دیروز.
-   • سایز ۱ = جهتِ وضعیت نسبت به جلسهٔ قبل عوض نشده (همان علامت، تعمیق نشده)؛
-     سایز ۲ (درشت) = تغییر در مقایسه با جلسهٔ قبل: وارونگی علامت یا تعمیق همان جهت.
-   • رنگ نشان = مطلوب/نامطلوب بودنِ تغییر برای خریدار (سبز/قرمز).
+   • سایز ۱ = علامتِ امروز همان علامتِ دیروز است (با هر عمق — تعمیق یا کاهش)؛
+     سایز ۲ (درشت) فقط وارونگیِ علامت نسبت به جلسهٔ قبل.
+   • رنگ نشان برای فیلدهای علامت‌دار = علامتِ مقدار امروز (سبز مثبت، قرمز منفی —
+     حتی اگر نسبت به دیروز بهتر/بدتر شده باشد)؛ فیلدهای تجمعی بی‌علامت =
+     مطلوب/نامطلوبِ تغییر برای خریدار (سبز/قرمز).
    • ریبون زرد (flp) = تغییر وضعیت در طول همین جلسه (sessState) یا وارونگیِ
      علامت نسبت به دیروز. */
 const HIST_CMP = {
@@ -521,13 +528,15 @@ function histCmpBadge(en, r, hv){
   if (cfg.kind === "rule3"){
     const sell = Number(r.per_capita_sell_real), sellPrev = Number(hv.per_capita_sell_real);
     const dom = isFinite(sell) ? cur - sell : null;         // غلبهٔ خرید بر فروش
-    const imp = isFinite(prev) ? cur - prev : null;         // نسبت به دیروز
+    // غلبهٔ دیروز = سرانهٔ خرید دیروز − سرانهٔ فروش دیروز (مبنای سنجش وارونگی)
+    const domPrev = (isFinite(prev) && isFinite(sellPrev)) ? prev - sellPrev : null;
     const dir = dom === null ? _sgn(cur) : _sgn(dom);
     if (!dir) return "";
-    const size = (dir > 0) ? ((imp > 0) ? 2 : 1)          // غالب و بهتر از دیروز = ۲
-                           : ((imp < 0) ? 2 : 1);         // ضعیف‌تر و بدتر از دیروز = ۲
+    // جدول سایزها (بازخورد کاربر ۱۴۰۵-۰۹-۰۹): سایز ۲ فقط وارونگیِ غلبه نسبت
+    // به دیروز؛ غلبهٔ همان‌جهت با هر عمق = سایز ۱؛ غلبهٔ نامعلوم دیروز = سایز ۱
+    const size = (domPrev !== null && _sgn(domPrev) && _sgn(dom) !== _sgn(domPrev)) ? 2 : 1;
     const flp = _flipped(r.symbol, "b:per_capita_buy_real");
-    return ` <span class="cmp ${dir > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="سرانهٔ خرید − سرانهٔ فروش (+ = خریدار غالب — درخواست #۳)؛ سایز ۲ = این وضعیت نسبت به دیروز هم تغییر کرده؛ سایز ۱ = غلبهٔ بدون بهبود نسبت به دیروز؛ زرد = تغییر غلبه در طول جلسه">` +
+    return ` <span class="cmp ${dir > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="سرانهٔ خرید − سرانهٔ فروش (+ = خریدار غالب — درخواست #۳)؛ سایز ۲ = وارونگیِ غلبه نسبت به دیروز؛ سایز ۱ = همان جهتِ غلبه (با هر عمق)؛ زرد = تغییر غلبه در طول جلسه">` +
            `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${dom >= 0 ? "+" : ""}${fmtCompact(dom)}</span>`;
   }
   const d = cur - prev;
@@ -542,30 +551,32 @@ function histCmpBadge(en, r, hv){
     return ` <span class="cmp ${d > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="پایانی امروز در برابر پایانی دیروز؛ سایز ۲ = خلاف جهتِ جلسهٔ قبل (درخواست #۲)؛ سایز ۱ = هم‌جهت؛ زرد = تغییر جهت در طول جلسه">` +
            `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${(d / Math.abs(prev) * 100).toFixed(1)}٪</span>`;
   }
-  let dir, size, txt;
+  let dir, size, txt, good;
   if (cfg.signed){
     // #۴ — فلش هم‌جهت با «سودِ خریدار»؛ برای buyer_power_count قرارداد علامت
     // وارون است (خریدار<فروشنده → مثبت) پس flip:true جهتِ فلش را معکوس می‌کند
     // تا مقدار مثبت (فروشنده غالب) ▼ و منفی (خریدار غالب) ▲ بماند.
-    // سایز ۲ = وارونگی وضعیت یا تعمیق در همان جهت (|امروز| > |دیروز|)؛ سایز ۱ =
-    // همان وضعیتِ دیروز با عمق کمتر یا برابر («عدم تغییر نسبت به روز قبل»)
+    // جدول سایزها (بازخورد کاربر ۱۴۰۵-۰۹-۰۹): سایز ۲ فقط وارونگیِ علامت نسبت
+    // به جلسهٔ قبل؛ هم‌علامت با هر عمق (تعمیق یا کاهش) = سایز ۱؛ مبنا نشانه‌دار
+    // نبود (۰) = سایز ۱. رنگ = علامتِ مقدار امروز — منفیِ بهترشده هم ▼ قرمز
     dir = _sgn(cur) * (cfg.flip ? -1 : 1);
     if (!dir) return "";
-    const deep = _sgn(cur) === _sgn(prev) && Math.abs(cur) > Math.abs(prev);
-    size = (_sgn(cur) !== _sgn(prev) || deep) ? 2 : 1;
+    size = (_sgn(prev) && _sgn(cur) !== _sgn(prev)) ? 2 : 1;
+    good = dir > 0;
     txt = cfg.kind === "pp" ? (d * 100).toFixed(1) + " واحد٪" : fmtCompact(d);
   } else {
     // تجمعی بی‌علامت (حجم/ارزش/سرانهٔ فروش) — جهت = اختلاف با دیروز؛
-    // سایز ۲ = از دیروز عبور/بیشتر شدن، سایز ۱ = هنوز زیر/کمتر
+    // سایز ۲ = از دیروز عبور/بیشتر شدن، سایز ۱ = هنوز زیر/کمتر (برای این
+    // فیلدها «جهتِ دیروز» داده‌ای وجود ندارد)؛ رنگ = مطلوب/نامطلوب تغییر (inv)
     dir = _sgn(d);
     if (!dir) return "";
     size = d > 0 ? 2 : 1;
+    good = d * cfg.inv >= 0;
     txt = cfg.kind === "pp" ? (d * 100).toFixed(1) + " واحد٪" : fmtCompact(d);
   }
-  const good = d * cfg.inv >= 0;
   const rev = (cur > 0 && prev < 0) || (cur < 0 && prev > 0);
   const flp = rev || _flipped(r.symbol, "h:" + en);
-  return ` <span class="cmp ${good ? "pos" : "neg"}${flp ? " flp" : ""}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ فلش هم‌جهت با علامتِ مقدار (درخواست #۴)؛ سایز ۲ = تغییر نسبت به جلسهٔ قبل، سایز ۱ = بدون تغییرِ جهت؛ زرد = تغییر در طول جلسه/وارونگی">` +
+  return ` <span class="cmp ${good ? "pos" : "neg"}${flp ? " flp" : ""}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ فلش هم‌جهت با علامتِ مقدار (درخواست #۴)؛ سایز ۲ فقط وارونگیِ علامت نسبت به جلسهٔ قبل، سایز ۱ = هم‌علامت با هر عمق؛ رنگ = علامتِ مقدار امروز؛ زرد = تغییر در طول جلسه/وارونگی">` +
          `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${txt}</span>`;
 }
 
@@ -960,8 +971,10 @@ DashPanels.init({
   hist: (r, en) => Number((r.hist_vals || {})[en]),   // مبنا برای «٪تغییر نسبت به جلسهٔ قبل»
   rows: () => currentRows(),
   applyCols: cols => {   // «پیش‌فرض‌ها» — ستون‌های انتخابی با جایگذاری هوشمند
-    visible = ["symbol"];
-    addCols(cols.filter(c => c !== "symbol"));
+    /* ستون نماد دیگر جزو گروه‌ها نیست (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) — همیشه ثابت
+       و خارج از انتخابگر است؛ شروع فهرست از تهی */
+    visible = [];
+    addCols(cols);
     save(LS.cols, visible);
     syncChooserChecks(); renderAll();
   },
@@ -1042,7 +1055,7 @@ function addCols(ens){
     }
     if (pos >= 0) visible.splice(pos + 1, 0, en); else visible.push(en);
   }
-  if (!visible.length) visible = ["symbol"];
+  if (!visible.length) visible = ["date_jalali"];
 }
 /* پنجرهٔ انتخاب ستون‌ها از رجیستری واحد dash_panels — درخواست کاربر:
    «تعداد ستون‌ها در پنجرهٔ انتخاب ستون‌ها در داشبوردها یکی نیست». حالا هر
@@ -1085,7 +1098,7 @@ function buildChooser(){
   wrap.querySelectorAll("[data-gnone]").forEach(b => b.addEventListener("click", () => {
     const ens = reg.filter(f => (f.group || "سایر") === b.dataset.gnone && own.has(f.en)).map(f => f.en);
     visible = visible.filter(e => !ens.includes(e));
-    if (!visible.length) visible = ["symbol"];
+    if (!visible.length) visible = ["date_jalali"];
     save(LS.cols, visible); syncChooserChecks(); renderAll();
   }));
   syncChooserChecks();

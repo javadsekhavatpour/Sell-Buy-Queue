@@ -435,6 +435,11 @@ def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
             out["real_money_flow_ratio"] = round((bivv - sivv) / (bivv + sivv), 4)
         elif biv is not None and siv is not None and (biv or siv):
             out["real_money_flow_ratio"] = round((biv - siv) / (biv + siv), 4)
+    # نسبت ورود پول ٪ روز مبنا (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) — همان فرمول سطر لایو:
+    # (ارزش خرید − ارزش فروش حقیقی) ÷ ارزش معاملات روزانه × ۱۰۰
+    tv0 = get("tval")
+    if tv0 and biv is not None and siv is not None:
+        out["money_flow_ratio_pct"] = round((biv - siv) / tv0 * 100, 2)
     tv = get("tval")          # ارزش معاملات روزانهٔ بانک سابقه (tval)
     tvol_b = get("tvol")      # حجم روزانهٔ بانک سابقه — فیلد «حجم» جلسهٔ قبل
     out["total_volume"] = int(tvol_b) if tvol_b else None
@@ -459,6 +464,13 @@ def _basis_vals(b, raw_db: Path, prev_row=None) -> dict:
         pc1 = prev_row["pc"] if (hasattr(prev_row, "keys") and "pc" in prev_row.keys()) else None
         if pc and pc1 and pc1 != pc:
             out["close_dir_prev"] = (pc > pc1) - (pc < pc1)
+        # ٪ نوسان پایانی/لحظه‌ای روز مبنا (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) — درصدِ
+        # تغییر پایانیِ جلسهٔ مبنا نسبت به پایانیِ جلسهٔ قبلِ خودش؛ «٪ نوسان
+        # لحظه‌ای» جلسهٔ مبنا همان مقدار است (آخرین قیمتِ پایانِ جلسه = قیمت
+        # پایانی — بانک سابقه فقط pc دارد)
+        if pc and pc1:
+            out["pct_close"] = round((pc - pc1) / pc1 * 100, 2)
+            out["pct_last"] = out["pct_close"]
     return {k: v for k, v in out.items() if v is not None}
 
 
