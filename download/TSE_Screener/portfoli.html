@@ -44,7 +44,7 @@
            box-shadow:0 8px 26px rgba(30,50,90,.25);width:min(680px,94vw);
            max-height:70vh;overflow:auto;padding:12px}
   .chooser.open{display:block}
-  /* نشان شروط برقرار کنار نماد — نتیجهٔ شروط همیشه در جدول دیده می‌شود */
+  /* نشان فیلترها برقرار کنار نماد — نتیجهٔ فیلترها همیشه در جدول دیده می‌شود */
   .rule-hits{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
   .rule-hits .cmp{font-size:9.5px;padding:1px 5px}
   .chooser h3{margin:2px 0 8px;font-size:14px;display:flex;gap:8px;align-items:center;
@@ -119,16 +119,32 @@
   /* سایز فلش (جدول سایزها — بازخورد کاربر ۱۴۰۵-۰۹-۰۹): سایز ۱ = علامت امروز
      همان علامت دیروز (با هر عمق)؛ سایز ۲ (درشت، .s2) = فقط وارونگیِ علامت */
   .cmp .s2{font-size:28.5px;line-height:1;vertical-align:middle}
-  /* فلش زرد «تغییر وضعیت» (درخواست کاربر): اگر جهتِ مقایسه در طول جلسه عوض شد
-     (مثلاً حجم از زیرِ دیروز گذشت) یا علامتِ مقدار امروز با دیروز برعکس شد
-     (ورود پول دیروز منفی، امروز مثبت) — پس‌زمینهٔ زرد، متمایز از سبز/قرمز همیشگی */
-  .cmp.flp{background:#ffe066;color:#6b4e00;font-weight:700;opacity:1;
-           border-radius:3px;padding:0 3px;box-shadow:0 0 0 1px #d9b300}
-  .cmp.flp .s2{color:#6b4e00}
-  /* ریبون زرد چشمک‌زن (درخواست کاربر #۶): مومنتوم پنجرهٔ N مخالف علامتِ پول
-     تجمعی — پول مثبت ولی پنجره در حال کم‌شدن، یا پول منفی با مومنتوم مثبت */
-  @keyframes cmpblink{0%,100%{opacity:1}50%{opacity:.2}}
-  .cmp.blink{animation:cmpblink 1.1s ease-in-out infinite}
+  /* ریبون زرد کلاً حذف شد (بازخورد کاربر ۱۴۰۵-۰۹-۰۹ — «در هر حالت و شرایط
+     حذف کن»)؛ استایل‌های هشدار روند جاری در بلاک خودش تعریف می‌شود */
+  /* هشدارهای روند جاری — فقط همین داشبورد (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) */
+  @keyframes alblink{0%,100%{opacity:1}50%{opacity:.25}}
+  .al-bg{display:inline-block;background:#ffe9a8;border-radius:3px;padding:0 4px}
+  .al-blink{display:inline-block;background:#ffd54d;border-radius:3px;padding:0 4px;
+            animation:alblink 1s ease-in-out infinite}
+  .al-dot{color:#e0a800;font-size:12px;vertical-align:middle;cursor:help}
+  .al-past{color:#b8860b;font-size:10px;vertical-align:middle;cursor:help}
+  #al-panel{position:fixed;top:60px;left:12px;width:min(780px,calc(100vw - 24px));
+            max-height:78vh;overflow:auto;background:#fff;border:1.5px solid var(--acc);
+            border-radius:12px;padding:14px 16px;z-index:70;display:none;
+            box-shadow:0 14px 36px rgba(0,0,0,.2)}
+  #al-panel.open{display:block}
+  #al-panel h3{margin:0 0 8px;font-size:15px}
+  .al-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 8px;
+          border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#f8faff}
+  .al-row select,.al-row input{border:1px solid var(--line);border-radius:6px;
+          padding:4px 6px;font:inherit}
+  .al-log{max-height:280px;overflow:auto;border:1px solid var(--line);
+          border-radius:8px;margin-top:8px;background:#fff}
+  .al-log table{width:100%;border-collapse:collapse;font-size:12px}
+  .al-log th{background:#eef3ff;position:sticky;top:0}
+  .al-log td,.al-log th{padding:3px 7px;border-bottom:1px solid var(--line);
+          text-align:right;white-space:nowrap}
+  .al-hint{font-size:12px;color:var(--mut);line-height:1.9;margin-top:8px}
   .btn.on{background:var(--chip);color:#fff;border-color:var(--chip)}
   .pos{color:var(--green);font-weight:700}
   .neg{color:var(--red);font-weight:700}
@@ -146,11 +162,11 @@
   .replaybar[hidden]{display:none}   /* display:flex بر اتریبیوت hidden غلبه می‌کرد */
   .replaybar input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)}
   .replaybar .src-chip{background:#fff;border-color:var(--acc);direction:ltr}
-  /* نمای «شروط ⚡ / پیش‌فرض‌ها 🎛 / پرتفوی 💼» — CSS و DOM در dash_panels.js تزریق می‌شود */
-  /* سطری که شرطش برقرار است — ته‌رنگ زردِ بسیار ملایم + نوار زرد لبه */
+  /* نمای «فیلترها ⚡ / پیش‌فرض‌ها 🎛 / پرتفوی 💼» — CSS و DOM در dash_panels.js تزریق می‌شود */
+  /* سطری که فیلترش برقرار است — ته‌رنگ زردِ بسیار ملایم + نوار زرد لبه */
   tr.rule-hit td{background:#fffbe6}
   tr.rule-hit td:first-child{box-shadow:inset 3px 0 0 #f0c419}
-  /* نشان ⚡ روی سلول فیلدی که شرطش برقرار شده — همان قالب ریبون زرد */
+  /* نشان ⚡ روی سلول فیلدی که فیلترش برقرار شده */
   .cmp.rfl{background:#ffe066;color:#6b4e00;font-weight:700;opacity:1;
            border-radius:3px;padding:0 3px;box-shadow:0 0 0 1px #d9b300;cursor:help}
   @media (max-width:640px){
@@ -175,7 +191,9 @@
   <button class="btn" id="btn-reload" title="دوباره خواندن portfoli_data.json">↻ بازخوانی</button>
   <button class="btn" id="btn-replay" title="بازپخش شبیه‌سازی جدول از ابتدای جلسه — اگر تاریخ وارد کرده باشید از ابتدای همان روز پخش می‌شود">🎬 بازپخش جدول</button>
   <button class="btn" id="btn-history" title="سابقهٔ نمادها — جمع‌آوری تاریخچهٔ روزانه از TSETMC و داشبورد ورود پول / نسبت‌های ۵ و ۳۰ روزه / واکنش قیمت">📜 سابقهٔ نمادها</button>
-  <button class="btn" id="btn-rules" title="داشبورد مدیریت شروط ریبون زرد — گروه ۱ «مقدار ستون»: فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه؛ گروه ۲ «مقایسه ۲ ستونی»: (فیلد ± عمل ± عدد) قیاس (فیلد ± عمل ± عدد) با بیشتر/کمتر/مساوی؛ ترکیب همه/هرکدام — روی همهٔ صفحات جدول‌دار در دسترس است">⚡ شروط</button>
+  <button class="btn" id="btn-rules" title="داشبورد مدیریت فیلترها — گروه ۱ «مقدار ستون»: فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه؛ گروه ۲ «مقایسه ۲ ستونی»: (فیلد ± عمل ± عدد) قیاس (فیلد ± عمل ± عدد) با بیشتر/کمتر/مساوی؛ ترکیب همه/هرکدام — روی همهٔ صفحات جدول‌دار در دسترس است">⚡ فیلترها</button>
+  <button class="btn" id="btn-nofilter" title="غیرفعال‌کردن همهٔ فیلترهای اعمال‌شده روی جدول — تعریف‌ها دست‌نخورده می‌مانند؛ با کلیک دوباره فعال می‌شوند">🚫 بدون فیلتر</button>
+  <button class="btn" id="btn-alerts" title="هشدارهای روند جاری — فقط روی همین داشبورد کار می‌کند (در سابقهٔ نمادها غیرفعال است). قاعده: ستون + N نمونهٔ رصد + ٪تغییر + جهت + مبنا (میانگین N نمونهٔ قبل‌تر / ابتدای جلسه / جلسهٔ قبل) + تأیید اختیاری؛ سبک: رنگ پس‌زمینه / دایرهٔ زرد / چشمک‌زن؛ لاگ ماندگار + خروجی CSV">🔔 هشدار روند</button>
   <button class="btn" id="btn-export" title="گزارش اکسل جدول لایو — ستون‌های نمایان + همهٔ ستون‌های بلااستفادهٔ بانک خام؛ سطر ۲: نام فیلد بانک">⬇ گزارش اکسل</button>
   <input id="rp-date" list="rp-dates" placeholder="۱۴۰۵/۰۸/۳۰" autocomplete="off"
          title="تاریخ شمسی برای بازپخش — خالی = آخرین جلسه (امروز)"
@@ -201,7 +219,7 @@
   <span class="counter-chip" id="counter">۰ نماد</span>
   <span class="src-chip" id="live-chip">⏱ اتصال به بانک خام…</span>
   <span class="src-chip" id="src-info">منبع داده: بارگذاری نشده</span>
-  <span class="src-chip" id="rules-chip" hidden title="شروط فعال کاربر از صفحهٔ «⚡ شروط» — کلیک: باز کردن صفحهٔ شروط">⚡ شروط</span>
+  <span class="src-chip" id="rules-chip" hidden title="فیلترها فعال کاربر از صفحهٔ «⚡ فیلترها» — کلیک: باز کردن صفحهٔ فیلترها">⚡ فیلترها</span>
   <button class="btn" id="btn-unhide" hidden>بازگردانی نمادهای مخفی</button>
 </div>
 
@@ -210,9 +228,9 @@
   <span class="src-chip" id="rp-mode" hidden>—</span>
   <button class="btn" id="rp-start" title="اولین فریم (ابتدای جلسه)">⏮</button>
   <button class="btn primary" id="rp-play">▶ پخش</button>
-  <button class="btn" id="rp-prev" title="ریبون یک واحد به عقب (نمونه‌های قدیمی‌تر) — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">عقب ◀</button>
-  <button class="btn" id="rp-next" title="ریبون یک واحد به جلو (نمونه‌های جدیدتر) — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">▶ جلو</button>
-  <label class="btn" title="واحد حرکت ریبون بازپخش — تعداد فریم در هر گام (هر فریم ≈ یک نمونهٔ ~۳۰ ثانیه‌ای)">واحد حرکت:
+  <button class="btn" id="rp-prev" title="نوار بازپخش یک واحد به عقب (نمونه‌های قدیمی‌تر) — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">عقب ◀</button>
+  <button class="btn" id="rp-next" title="نوار بازپخش یک واحد به جلو (نمونه‌های جدیدتر) — واحد در ورودی «واحد حرکت» کنار دکمه‌ها">▶ جلو</button>
+  <label class="btn" title="واحد حرکت نوار بازپخش — تعداد فریم در هر گام (هر فریم ≈ یک نمونهٔ ~۳۰ ثانیه‌ای)">واحد حرکت:
     <input id="rp-unit" type="number" min="1" step="1" value="1"
            style="width:46px;border:none;background:transparent;font:inherit;text-align:center;padding:0">
   </label>
@@ -253,7 +271,7 @@
   <div class="hint" id="hint"></div>
 </div>
 
-<!-- داشبورد مشترک «شروط / پیش‌فرض‌ها / پرتفوی» — DOM و CSS در dash_panels.js ساخته می‌شود -->
+<!-- داشبورد مشترک «فیلترها / پیش‌فرض‌ها / پرتفوی» — DOM و CSS در dash_panels.js ساخته می‌شود -->
 
 <footer>
   <b>راهنما:</b>
@@ -276,7 +294,7 @@
   طول پنجره با ورودی «N روند» در نوار بالا تنظیم می‌شود (۱۰ تا ۳۰ نمونه؛
   پیش‌فرض ۲۰) و در همین مرورگر ذخیره می‌ماند. ستون «واژگونی روند» عامل
   هایلایت را با ذکر شاخص نشان می‌دهد.</p>
-  <p><b>فلش‌ها، سایز و ریبون زرد (قواعد ۱۴۰۵-۰۹-۰۸ + جدول سایزهای ۱۴۰۵-۰۹-۰۹):</b>
+  <p><b>فلش‌ها و سایز (قواعد ۱۴۰۵-۰۹-۰۸ + جدول سایزهای ۱۴۰۵-۰۹-۰۹):</b>
   جهت هر فلش همیشه هم‌جهت با علامتِ مقدار است — ورود پول منفی یعنی ▼ حتی اگر
   نسبت به دیروز کمتر منفی شده باشد؛ مثبت یعنی ▲ (برای حجم/ارزش تجمعی که علامت
   ندارند، جهت = اختلاف با دیروز). <b>سایز ۱</b> = علامتِ امروز همان علامتِ
@@ -288,8 +306,22 @@
   جلسهٔ قبل باشد (جهتِ دیروز از سرور می‌آید). سرانهٔ خرید: وارونگیِ غلبه نسبت
   به دیروز = سایز ۲؛ غلبهٔ همان‌جهت با هر عمق = سایز ۱. برای حجم/ارزش تجمعی
   که «جهتِ دیروز» برایشان داده‌ای وجود ندارد، سایز ۲ = بیشتر از دیروز (عبور).
-  ریبون زرد یعنی تغییر وضعیت در طول همین جلسه (ردیابی sessState) یا وارونگی
-  نسبت به دیروز.</p>
+  ریبون زرد کلاً حذف شد (بازخورد کاربر ۱۴۰۵-۰۹-۰۹).</p>
+  <p><b>فیلترها، «بدون فیلتر» و هشدارهای روند (بازخورد ۱۴۰۵-۰۹-۰۹):</b> دکمهٔ
+  «🚫 بدون فیلتر» همهٔ فیلترهای اعمال‌شده را موقتاً خاموش می‌کند — تعریف‌ها
+  دست‌نخورده می‌مانند و با کلیک دوباره برمی‌گردند. <b>🔔 هشدار روند</b> فقط روی
+  همین داشبورد کار می‌کند و در داشبورد «سابقهٔ نمادها» وجود ندارد: هر
+  تازه‌سازی جدول یک «نمونه» است و بافر هر نماد تا ۴۰۰ نمونهٔ آخر را نگه
+  می‌دارد. قاعدهٔ هشدار = ستون + N نمونهٔ رصد + ٪تغییر + جهت + مبنا + تأیید
+  اختیاری: میانگین سادهٔ N نمونهٔ اخیر با «میانگین N نمونهٔ قبل‌تر» (نیازمند
+  2N نمونه)، «اولین نمونهٔ امروز» یا «مقدار جلسهٔ قبل» سنجیده می‌شود؛ ٪تغییر =
+  (میانگین پنجره − مبنا) ÷ |مبنا| × ۱۰۰؛ «تأیید» یعنی میانگین cN نمونهٔ قبل
+  از پنجره هم باید نسبت به همان مبنا همان‌جهت و با همان آستانه تغییر کرده
+  باشد (تغییر تازه نیست و ادامه داشته است). صدور لبه‌ای است (گذار
+  نابرقرار→برقرار) و در ماندگاری هر ۳۰ دقیقه دوباره ثبت می‌شود. سبک‌ها: رنگ
+  پس‌زمینهٔ سلول، دایرهٔ زرد ●، چشمک‌زن؛ سلول‌هایی که امروز سابقهٔ هشدار دارند
+  نقطهٔ کوچک ◦ می‌گیرند. لاگ هشدارها در مرورگر ذخیره می‌شود (۴۰۰ رکورد آخر) و
+  با «📥 خروجی CSV» برای گزارش‌گیری بعدی قابل برداشت است.</p>
   <p><b>روند «خنثی» و چشمک‌زن:</b> برچسب روند از رگرسیون سری بازه‌ای با
   بهنجارش میانه می‌آید؛ اگر سری حول صفر نوسان کند رگرسیون «خنثی» می‌دهد حتی
   وقتی پول تجمعی جلسه منفی است — برای همین برچسبِ روندِ کل جلسه با علامتِ
@@ -305,9 +337,9 @@
   حقیقی به فروشنده (علامت‌دار: ≥۱ خریدار غالب، ≤−۱ فروشنده غالب) و
   <b>قدرت خرید سرانه (حقیقی)</b> = سرانه خرید ÷ سرانه فروش (همان فرمول قبلیِ
   ارزشی، حالا با نام درست). روندِ گروه «روند جلسه» هم روی قدرتِ سرانه است و
-  برچسبش به‌روز شد. <b>شروط ⚡:</b> دکمهٔ «⚡ شروط» صفحهٔ مجزایی برای ساختن
-  شرط‌های ریبون زرد باز می‌کند — فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل +
-  کمتر/بیشتر + عدد آستانه؛ شرطِ برقرار نشان زرد ⚡ روی سلول همان فیلد و
+  برچسبش به‌روز شد. <b>فیلترها ⚡:</b> دکمهٔ «⚡ فیلترها» صفحهٔ مجزایی برای ساختن
+  فیلترهای جدول باز می‌کند — فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل +
+  کمتر/بیشتر + عدد آستانه؛ فیلترِ برقرار نشان زرد ⚡ روی سلول همان فیلد و
   ته‌رنگ زرد سطر (طبق ترکیب همه/هرکدام) می‌گذارد؛ قواعد در مرورگر ذخیره
   می‌شوند. <b>بازپخش:</b> نمونه‌های ناقص collector از نمونه‌های قبلِ همان
   جلسه تکمیل می‌شوند — نمادهایی مثل دابور/اهرم/ریتون که نمونه‌های گپ‌دار
@@ -322,16 +354,16 @@
   «📊 اکسل» گزارش لحظهٔ انتخابی + سری زمانی تا همان لحظه را با همین ستون‌های
   نمایان دانلود می‌کند. بازپخش از فایل (خروجی portfoli_sim.py) هم با
   «📥 بارگذاری داده» یا <code>?replay=نام‌فایل.json</code> سر جایش است.
-  ریبون بازپخش دکمهٔ «◀ عقب / جلو ▶» هم دارد و «واحد حرکت» (تعداد فریم در هر
+  نوار بازپخش دکمهٔ «◀ عقب / جلو ▶» هم دارد و «واحد حرکت» (تعداد فریم در هر
   گام) قابل تعریف است.</p>
-  <p><b>داشبورد مدیریت — شروط ⚡ / پیش‌فرض‌ها 🎛 / پرتفوی 💼 (۱۴۰۵-۰۹-۰۸):</b>
-  صفحهٔ شروط حالا دو گروه شرط دارد — گروه ۱ «مقدار ستون» (فیلد + مقدار یا
+  <p><b>داشبورد مدیریت — فیلترها ⚡ / پیش‌فرض‌ها 🎛 / پرتفوی 💼 (۱۴۰۵-۰۹-۰۸):</b>
+  صفحهٔ فیلترها حالا دو گروه فیلتر دارد — گروه ۱ «مقدار ستون» (فیلد + مقدار یا
   ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه) و گروه ۲ <b>«مقایسه ۲
   ستونی»</b>: هر طرف = فیلد + عمل چهارگانه (+ − × ÷) + عدد؛ قیاس دو طرف با
   بیشتر/کمتر/مساوی (مساوی با رواداری)؛ مثلاً «سرانه خرید − سرانهٔ فروش
-  بیشتر از ورود پول ÷ ۱۰». شرطِ برقرار نشان زرد ⚡ روی سلولِ فیلد طرف اول و
+  بیشتر از ورود پول ÷ ۱۰». فیلترِ برقرار نشان زرد ⚡ روی سلولِ فیلد طرف اول و
   ته‌رنگ سطر می‌گذارد؛ ترکیب همه/هرکدام روی هر دو گروه اعمال می‌شود. همین
-  شروط روی داشبورد «سابقهٔ نمادها» هم سنجیده می‌شوند (فیلدهای همان صفحه).
+  فیلترها روی داشبورد «سابقهٔ نمادها» هم سنجیده می‌شوند (فیلدهای همان صفحه).
   تب «🎛 پیش‌فرض‌ها» جایگزین پریست‌های ثابت است: با عنوان دلخواه مجموعه‌ستون
   بسازید — تیکِ هر گروه همهٔ فیلدهای آن گروه را انتخاب می‌کند و بعد
   می‌توانید تک‌فیلدها را دستی بردارید؛ «اعمال» همان ستون‌ها را روی صفحهٔ
@@ -340,10 +372,10 @@
   فهرست جای تعداد نمادهای ثابت می‌نشیند، ترتیب جداول بر اساس وزن نزولی است
   و وزن هر سهم کنار نامش دیده می‌شود. فیلدهای جلسهٔ قبل هم کامل‌تر شدند:
   «قدرت خرید تعداد (حقیقی)»، «اختلاف کدها»، «اختلاف سرانه‌ها» و «نسبت تعداد
-  خریدار به فروشنده» حالا برای جلسهٔ قبل هم محاسبه و قابل شروط/مقایسه‌اند.</p>
+  خریدار به فروشنده» حالا برای جلسهٔ قبل هم محاسبه و قابل فیلترها/مقایسه‌اند.</p>
 </footer>
 
-<script src="dash_panels.js?v=8"></script>
+<script src="dash_panels.js?v=9"></script>
 <script>
 "use strict";
 /* ───────── دادهٔ نمادها (از config/symbols.json پروژه تزریق می‌شود) ───────── */
@@ -439,7 +471,7 @@ let dataRows = {};          // symbol → مقادیر ستون‌ها (از por
 let dataInfo = null;        // {generated_at, date}
 const ALL_EN = GROUPS.flatMap(g => g.cols.map(c => c.en));
 const EN2FA = Object.fromEntries(GROUPS.flatMap(g => g.cols.map(c => [c.en, c.fa])));
-/* نام فارسی از رجیستری واحد — برای نشان ⚡ شرط‌های برقرار کنار نماد (حتی فیلدی
+/* نام فارسی از رجیستری واحد — برای نشان ⚡ فیلترهای برقرار کنار نماد (حتی فیلدی
    که ستونش در جدول نمایان نیست هم نامش دیده می‌شود) */
 const REG_FA = Object.fromEntries(DashPanels.unifiedFields().map(f => [f.en, f.fa]));
 const GROUP_OF = {};
@@ -505,9 +537,8 @@ const TREND_VAL = {"trend_flow_session": "trend_flow_session_val",
      سایز ۲ (درشت) فقط وارونگیِ علامت نسبت به جلسهٔ قبل.
    • رنگ نشان برای فیلدهای علامت‌دار = علامتِ مقدار امروز (سبز مثبت، قرمز منفی —
      حتی اگر نسبت به دیروز بهتر/بدتر شده باشد)؛ فیلدهای تجمعی بی‌علامت =
-     مطلوب/نامطلوبِ تغییر برای خریدار (سبز/قرمز).
-   • ریبون زرد (flp) = تغییر وضعیت در طول همین جلسه (sessState) یا وارونگیِ
-     علامت نسبت به دیروز. */
+     مطلوب/نامطلوبِ تغییر برای خریدار (سبز/قرمز). ریبون زرد کلاً حذف شد
+     (بازخورد کاربر ۱۴۰۵-۰۹-۰۹). */
 const HIST_CMP = {
   close_price:        {kind: "dir2"},           // #۲: سایز ۲ = خلاف جهتِ جلسهٔ قبل (close_dir_prev)
   per_capita_buy_real:{kind: "rule3"},          // #۳: هم‌زمان با سرانهٔ فروش و دیروز
@@ -535,8 +566,7 @@ function histCmpBadge(en, r, hv){
     // جدول سایزها (بازخورد کاربر ۱۴۰۵-۰۹-۰۹): سایز ۲ فقط وارونگیِ غلبه نسبت
     // به دیروز؛ غلبهٔ همان‌جهت با هر عمق = سایز ۱؛ غلبهٔ نامعلوم دیروز = سایز ۱
     const size = (domPrev !== null && _sgn(domPrev) && _sgn(dom) !== _sgn(domPrev)) ? 2 : 1;
-    const flp = _flipped(r.symbol, "b:per_capita_buy_real");
-    return ` <span class="cmp ${dir > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="سرانهٔ خرید − سرانهٔ فروش (+ = خریدار غالب — درخواست #۳)؛ سایز ۲ = وارونگیِ غلبه نسبت به دیروز؛ سایز ۱ = همان جهتِ غلبه (با هر عمق)؛ زرد = تغییر غلبه در طول جلسه">` +
+    return ` <span class="cmp ${dir > 0 ? "pos" : "neg"}" title="سرانهٔ خرید − سرانهٔ فروش (+ = خریدار غالب — درخواست #۳)؛ سایز ۲ = وارونگیِ غلبه نسبت به دیروز؛ سایز ۱ = همان جهتِ غلبه (با هر عمق)">` +
            `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${dom >= 0 ? "+" : ""}${fmtCompact(dom)}</span>`;
   }
   const d = cur - prev;
@@ -547,8 +577,7 @@ function histCmpBadge(en, r, hv){
     const dir = _sgn(d);
     if (!dir) return "";
     const size = (isFinite(ydir) && ydir && dir !== ydir) ? 2 : 1;
-    const flp = _flipped(r.symbol, "h:" + en);
-    return ` <span class="cmp ${d > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="پایانی امروز در برابر پایانی دیروز؛ سایز ۲ = خلاف جهتِ جلسهٔ قبل (درخواست #۲)؛ سایز ۱ = هم‌جهت؛ زرد = تغییر جهت در طول جلسه">` +
+    return ` <span class="cmp ${d > 0 ? "pos" : "neg"}" title="پایانی امروز در برابر پایانی دیروز؛ سایز ۲ = خلاف جهتِ جلسهٔ قبل (درخواست #۲)؛ سایز ۱ = هم‌جهت">` +
            `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${(d / Math.abs(prev) * 100).toFixed(1)}٪</span>`;
   }
   let dir, size, txt, good;
@@ -574,9 +603,7 @@ function histCmpBadge(en, r, hv){
     good = d * cfg.inv >= 0;
     txt = cfg.kind === "pp" ? (d * 100).toFixed(1) + " واحد٪" : fmtCompact(d);
   }
-  const rev = (cur > 0 && prev < 0) || (cur < 0 && prev > 0);
-  const flp = rev || _flipped(r.symbol, "h:" + en);
-  return ` <span class="cmp ${good ? "pos" : "neg"}${flp ? " flp" : ""}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ فلش هم‌جهت با علامتِ مقدار (درخواست #۴)؛ سایز ۲ فقط وارونگیِ علامت نسبت به جلسهٔ قبل، سایز ۱ = هم‌علامت با هر عمق؛ رنگ = علامتِ مقدار امروز؛ زرد = تغییر در طول جلسه/وارونگی">` +
+  return ` <span class="cmp ${good ? "pos" : "neg"}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ فلش هم‌جهت با علامتِ مقدار (درخواست #۴)؛ سایز ۲ فقط وارونگیِ علامت نسبت به جلسهٔ قبل، سایز ۱ = هم‌علامت با هر عمق؛ رنگ = علامتِ مقدار امروز">` +
          `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${txt}</span>`;
 }
 
@@ -598,67 +625,12 @@ function avgCmpBadge(en, r){
   const cur = Number(r[base]), avg = Number(r[en]);
   if (!isFinite(cur) || !isFinite(avg) || cur === avg) return "";
   const up = cur > avg;
-  // زرد: جهت فلش در طول جلسه عوض شده (ردیابی sessState — درخواست کاربر)
-  const flp = _flipped(r.symbol, "a:" + en);
-  return ` <span class="cmp ${up ? "pos" : "neg"}${flp ? " flp" : ""}" title="تجمعیِ امروز در برابر این میانگین — بیشتر = ▲ سبز؛ زرد = تغییر جهت در طول جلسه">` +
+  return ` <span class="cmp ${up ? "pos" : "neg"}" title="تجمعیِ امروز در برابر این میانگین — بیشتر = ▲ سبز، کمتر = ▼ قرمز">` +
          (up ? "▲" : "▼") + "</span>";
 }
 
-/* وضعیت مقایسه‌ها در طول جلسه — مبنای فلش زرد «تغییر وضعیت» (درخواست کاربر):
-   جهت هر مقایسه (امروز−دیروز و امروز−میانگین) بعد از هر تازه‌سازی با حالت
-   قبلی همان نماد سنجیده می‌شود؛ تغییرش = فلش زرد برای بقیهٔ جلسه. وضعیت در
-   sessionStorage با کلیدِ تاریخ نگه داشته می‌شود تا رفرشِ صفحه حالتِ صبح را
-   از یاد نبرد و وارونگیِ رخ‌داده دوباره زرد شود. */
-const SS_LS = "pf_sess_v1_";
-let sessState = null, sessDate = null;
-const _dir = v => v > 0 ? 1 : v < 0 ? -1 : 0;
-function sessLoad(date){
-  if (sessDate === date && sessState) return;
-  sessDate = date;
-  try{ sessState = JSON.parse(sessionStorage.getItem(SS_LS + date) || "{}") || {}; }
-  catch(e){ sessState = {}; }
-}
-function sessSave(){
-  try{ sessionStorage.setItem(SS_LS + sessDate, JSON.stringify(sessState)); }catch(e){}
-}
-const _flipped = (sym, key) =>
-  !!(sessState && sessState[sym] && sessState[sym]["f:" + key]);
-function trackFlips(rows, date){
-  sessLoad(date || "?");
-  for (const r of rows || []){
-    const sym = r.symbol;
-    if (!sym) continue;
-    const st = sessState[sym] || (sessState[sym] = {});
-    const hv = r.hist_vals || {};
-    for (const en of Object.keys(HIST_CMP)){
-      const cur = Number(r[en]), prev = Number(hv[en]);
-      if (!isFinite(cur) || !isFinite(prev)) continue;
-      const d = _dir(cur - prev);
-      if (st["h:" + en] === undefined) st["h:" + en] = d;
-      else if (d !== st["h:" + en]){ st["h:" + en] = d; st["f:h:" + en] = 1; }
-    }
-    {  // #۳ — جهتِ غلبهٔ سرانهٔ خرید بر سرانهٔ فروش؛ تغییر در طول جلسه = ریبون زرد
-      const buy = Number(r.per_capita_buy_real), sell = Number(r.per_capita_sell_real);
-      if (isFinite(buy) && isFinite(sell)){
-        const d = _dir(buy - sell);
-        if (st["b:per_capita_buy_real"] === undefined) st["b:per_capita_buy_real"] = d;
-        else if (d !== st["b:per_capita_buy_real"]){
-          st["b:per_capita_buy_real"] = d; st["f:b:per_capita_buy_real"] = 1;
-        }
-      }
-    }
-    for (const en of Object.keys(AVG_CMP)){
-      const cur = Number(r[AVG_CMP[en]]), avg = Number(r[en]);
-      if (!isFinite(cur) || !isFinite(avg)) continue;
-      const d = _dir(cur - avg);
-      if (st["a:" + en] === undefined) st["a:" + en] = d;
-      else if (d !== st["a:" + en]){ st["a:" + en] = d; st["f:a:" + en] = 1; }
-    }
-  }
-  sessSave();
-}
 
-function cellHTML(en, raw, row){
+function cellHTMLBase(en, raw, row){
   if (raw === null || raw === undefined || raw === "") return '<span class="na">—</span>';
   if (TREND_VAL[en]) {
     const n = row ? Number(row[TREND_VAL[en]]) : NaN;
@@ -666,15 +638,14 @@ function cellHTML(en, raw, row){
     return `${raw}${isFinite(n) ? ` <span class="tnum ${cls}" title="مقدار norm رگرسیون">(${fmtCompact(n)})</span>` : ""}`;
   }
   if (en === "flow_ratio_recent_avg") {
-    // #۶ — میانگین نسبت ورود پول N + مومنتوم پنجره: اول جهتِ پول تجمعی و جهتِ
-    // پنجره سنجیده می‌شود؛ مخالف بودن = ریبون زرد چشمک‌زن (درخواست کاربر)
+    // #۶ — میانگین نسبت ورود پول N + مومنتوم پنجره (نشان جهت فقط سبز/قرمز —
+    // ریبون زرد حذف شد: بازخورد کاربر ۱۴۰۵-۰۹-۰۹)
     const n = Number(raw);
     if (!isFinite(n)) return '<span class="na">—</span>';
     const mom = row ? Number(row.flow_ratio_recent_mom) : NaN;
-    const blink = row ? Number(row.flow_ratio_blink) === 1 : false;
     let badge = "";
     if (isFinite(mom) && mom !== 0) {
-      badge = ` <span class="cmp ${mom > 0 ? "pos" : "neg"}${blink ? " flp blink" : ""}" title="مومنتوم پنجرهٔ N = میانگین نسبتِ پنجرهٔ اخیر − میانگین پنجرهٔ قبل‌تر؛ زردِ چشمک‌زن = علامتِ مومنتوم مخالف علامتِ پول تجمعی (پول مثبت ولی پنجره در حال کم‌شدن، یا پول منفی با مومنتوم مثبت — درخواست #۶)">` +
+      badge = ` <span class="cmp ${mom > 0 ? "pos" : "neg"}" title="مومنتوم پنجرهٔ N = میانگین نسبتِ پنجرهٔ اخیر − میانگین پنجرهٔ قبل‌تر">` +
               (mom > 0 ? "▲ +" : "▼ ") + mom.toFixed(1) + "</span>";
     }
     return `<span>${fmtCompact(n)}</span>${badge}`;
@@ -826,14 +797,14 @@ function sortedRows(rows){
 function renderBody(){
   const rows = sortedRows(currentRows());
   const tb = document.getElementById("tbody");
-  // کلید ستون‌های نمایان — برای تشخیص شرط‌های «بی‌ستون» (نشان ⚡ در سلول نماد)
+  // کلید ستون‌های نمایان — برای تشخیص فیلترهای «بی‌ستون» (نشان ⚡ در سلول نماد)
   const colKeys = new Set(colPlan().map(c => c.key));
   tb.innerHTML = rows.map((r, i) => {
     // هایلایت کل سطر هنگام واژگونی روند (نزولی = نارنجی، صعودی = سبز)
     const dvk = r.trend_divergence_kind;
-    // شروط فعال کاربر (دو گروه: مقدار ستون / مقایسه ۲ ستونی) — نشان ⚡ روی سلول فیلد + ته‌رنگ سطر
+    // فیلترها فعال کاربر (دو گروه: مقدار ستون / مقایسه ۲ ستونی) — نشان ⚡ روی سلول فیلد + ته‌رنگ سطر
     const rHits = DashPanels.rulesActive() ? DashPanels.ruleHits(r) : [];
-    // شرط‌های بی‌ستون — فیلدشان در جدول باز نیست (نسخهٔ جلسهٔ قبلِ تیک‌خورده
+    // فیلترهای بی‌ستون — فیلدشان در جدول باز نیست (نسخهٔ جلسهٔ قبلِ تیک‌خورده
     // زیر ستون فیلد اصلی می‌نشیند و «ستون‌دار» حساب می‌شود)؛ این‌ها کنار
     // نمادِ همان سطر نشان می‌گیرند، نه کنار همهٔ نمادها (بازخورد کاربر)
     const hidHits = rHits.filter(h => !colKeys.has(h.en) &&
@@ -906,9 +877,9 @@ function renderBody(){
         for (const c of colPlan()){
           const en = c.key;
           if (AVERAGES.has(en))                    // میانگین‌ها فقط سطر اولِ جلسهٔ قبل
-            t += `<td>${si === 0 ? cellHTML(en, r[en], r) : ""}</td>`;
+            t += `<td>${si === 0 ? cellHTML(en, r[en], r, true) : ""}</td>`;   // isHist — نشان هشدار روی سطر مبنا نمی‌نشیند
           else if (c.hist || (hv[en] !== undefined && hv[en] !== null))
-            t += `<td>${cellHTML(en, hv[en], r)}</td>`;   // مقادیر همان جلسهٔ مبنا
+            t += `<td>${cellHTML(en, hv[en], r, true)}</td>`;   // مقادیر همان جلسهٔ مبنا
           else t += `<td></td>`;                   // بدون دادهٔ مبنا
         }
         t += `</tr>`;
@@ -931,10 +902,10 @@ function renderBody(){
   }));
   document.getElementById("hint").textContent =
     rows.length ? "" : "نمادی برای نمایش نیست — جستجو یا فیلتر منتخب/مخفی را بررسی کنید.";
-  if (typeof updateRulesChip === "function") updateRulesChip();   // چیپ «⚡ شروط»
+  if (typeof updateRulesChip === "function") updateRulesChip();   // چیپ «⚡ فیلترها»
 }
 
-/* ───────── داشبورد مشترک مدیریت (dash_panels.js) — شروط ۲ گروهی + پیش‌فرض‌ها + پرتفوی ─────────
+/* ───────── داشبورد مشترک مدیریت (dash_panels.js) — فیلترها ۲ گروهی + پیش‌فرض‌ها + پرتفوی ─────────
    گروه ۱ «مقدار ستون» همان قواعد قبلی است (فیلد + مقدار/٪تغییر نسبت به جلسهٔ
    قبل + کمتر/بیشتر + آستانه)؛ گروه ۲ «مقایسه ۲ ستونی» دو طرفِ (فیلد ± عمل ±
    عدد) را با بیشتر/کمتر/مساوی می‌سنجد. تعریف‌ها در localStorage مشترک‌اند و
@@ -986,7 +957,7 @@ DashPanels.init({
     {title: "پیش‌فرض ۱", cols: PRESET_1_COLS},
     {title: "روند جلسه", cols: TREND_PRESET_COLS},
   ],
-  demo: [   // شروط پیشنهادی — نمونه‌هایی از هر دو گروه (قابل ویرایش/حذف)
+  demo: [   // فیلترها پیشنهادی — نمونه‌هایی از هر دو گروه (قابل ویرایش/حذف)
     {type: "col", en: "real_money_flow",   mode: "val", op: "gt", value: 0},
     {type: "col", en: "buyer_power_count", mode: "val", op: "lt", value: -1},   // قرارداد وارون: خریدار غالب ≤ −۱
     {type: "col", en: "buyer_power",       mode: "val", op: "gt", value: 1},
@@ -997,24 +968,42 @@ DashPanels.init({
   ],
 });
 
-/* چیپ «⚡ شروط» نوار وضعیت — تعداد شروط فعال و سطرهای برقرار */
+/* چیپ «⚡ فیلترها» نوار وضعیت — تعداد فیلترها فعال و سطرهای برقرار */
 function updateRulesChip(){
   const chip = document.getElementById("rules-chip");
   if (!DashPanels.rulesActive()){ chip.hidden = true; chip.textContent = ""; return; }
   const n = currentRows().filter(r => DashPanels.rowHit(r)).length;
   chip.hidden = false;
-  chip.textContent = `⚡ شروط: ${fa(DashPanels.activeCount())} فعال — ${fa(n)} سطر`;
+  chip.textContent = `⚡ فیلترها: ${fa(DashPanels.activeCount())} فعال — ${fa(n)} سطر`;
 }
 function refreshRuleMarks(){
   /* بعد از هر تازه‌سازی داده/فریم بازپخش — جدول و چیپ وضعیت */
   renderBody(); updateRulesChip();
 }
 document.getElementById("btn-rules").addEventListener("click", () => DashPanels.open("rules"));
+/* 🚫 بدون فیلتر — کلید قطع مشترک در dash_panels (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) */
+const btnNoFilter = document.getElementById("btn-nofilter");
+function syncNoFilterBtn(){
+  const off = DashPanels.filtersOff();
+  btnNoFilter.classList.toggle("on", off);
+  btnNoFilter.textContent = off ? "🚫 بدون فیلتر (غیرفعال)" : "🚫 بدون فیلتر";
+  btnNoFilter.title = off ? "فیلترها الان غیرفعال‌اند — کلیک = فعال‌سازی دوباره"
+                          : "غیرفعال‌کردن همهٔ فیلترهای اعمال‌شده روی جدول — تعریف‌ها دست‌نخورده می‌مانند";
+}
+btnNoFilter.addEventListener("click", () => { DashPanels.toggleFiltersOff(); syncNoFilterBtn(); });
+DashPanels.addChangeListener(syncNoFilterBtn);
+syncNoFilterBtn();
+/* 🔔 هشدار روند — پنل هشدارهای روند جاری (فقط همین داشبورد) */
+document.getElementById("btn-alerts").addEventListener("click", () => {
+  const p = document.getElementById("al-panel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")){ renderAlertRules(); renderAlertLog(); }
+});
 document.getElementById("btn-pf").addEventListener("click", () => DashPanels.open("pf"));
 document.getElementById("rules-chip").addEventListener("click", () => DashPanels.open("rules"));
 if (new URLSearchParams(location.search).get("view") === "rules") DashPanels.open("rules");
 
-/* دکمه‌های پریست (🎛 مجموعه‌ستون + ⚡ مجموعه‌شرط) — ساختار واحد dash_panels:
+/* دکمه‌های پریست (🎛 مجموعه‌ستون + ⚡ مجموعه‌فیلتر) — ساختار واحد dash_panels:
    DashPanels.mountPresetBar خودش دکمه‌ها را می‌سازد و با هر تغییر/همگام‌سازی
    تازه می‌کند؛ تعریف‌ها بین همهٔ داشبوردها مشترک است (نسخهٔ قبلی per-page بود) */
 DashPanels.mountPresetBar("#pf-preset-btns");
@@ -1116,6 +1105,291 @@ function openChooser(focusCol){
   }
 }
 
+/* ───────── هشدارهای روند جاری — فقط دیده‌بان لایو (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) ─────────
+   نمونه = هر تازه‌سازی جدول لایو (~هر ۳۰ ثانیه). بافر هر نماد تا ۴۰۰ نمونهٔ آخر
+   در sessionStorage با کلید تاریخ — رفرش صفحه نمونه‌ها را از یاد نمی‌برد.
+   قاعدهٔ هشدار: ستون + N نمونهٔ رصد + ٪تغییر + جهت + مبنا + تأیید اختیاری:
+     • میانگین پنجره = میانگین سادهٔ N نمونهٔ اخیر (فقط مقادیر معتبر)
+     • مبناها: «میانگین N نمونهٔ قبل‌تر» = میانگین N نمونهٔ درست قبل از پنجرهٔ
+       رصد (نیازمند 2N نمونه)؛ «ابتدای جلسه» = اولین نمونهٔ ثبت‌شدهٔ امروز؛
+       «جلسهٔ قبل» = مقدار مبنای سرور (همان سطر دومِ همان ستون)
+     • ٪تغییر = (میانگین پنجره − مبنا) ÷ |مبنا| × ۱۰۰
+     • جهت: بیشتر (≥ +p)، کمتر (≤ −p)، هر دو (|Δ| ≥ p)
+     • تأیید: میانگین cN نمونهٔ قبل از پنجره هم باید نسبت به همان مبنا
+       همان‌جهت و با همان آستانه تغییر کرده باشد — یعنی تغییر تازه نیست و
+       در پنجرهٔ قبل‌تر هم ادامه داشته (مثال کاربر: «سرانه خرید … با تائید
+       ۳۰ نمونهٔ قبل‌ترش»)؛ برای مبنای «میانگین N نمونهٔ قبل‌تر» تأیید همان
+       مقایسهٔ اصلی است
+   صدور لبه‌ای: فقط گذار نابرقرار→برقرار ثبت می‌شود؛ در ماندگاری هر ۳۰ دقیقه
+   یک‌بار دوباره. لاگ ماندگار در localStorage (۴۰۰ رکورد آخر) + خروجی CSV +
+   نقطهٔ کوچک ◦ روی سلول‌هایی که امروز سابقهٔ هشدار دارند. این موتور در
+   داشبورد «سابقهٔ نمادها» وجود ندارد (غیرفعال — بازخورد کاربر). */
+const AL_LS_RULES = "pf_alert_rules_v1", AL_LS_LOG = "pf_alert_log_v1";
+const AL_BUF_MAX = 400, AL_LOG_MAX = 400, AL_RELOG_MS = 30 * 60 * 1000;
+const AL_DIR_FA = {up: "بیشتر", down: "کمتر", both: "هر دو جهت"};
+const AL_BASE_FA = {prev: "میانگین N نمونهٔ قبل‌تر", session: "ابتدای جلسه", prevday: "جلسهٔ قبل"};
+const AL_STYLE_FA = {bg: "رنگ پس‌زمینهٔ سلول", dot: "دایرهٔ زرد", blink: "چشمک‌زن"};
+/* دو قاعدهٔ نمونهٔ اولیه — عین مثال‌های کاربر برای تست آفلاین */
+const ALERT_DEFAULT_RULES = [
+  {id: "al-demo-1", en: "real_money_flow", N: 30, pct: 20, dir: "up", base: "prev",
+   conf: 0, style: "dot", on: true},     // ورود پول، ۳۰ نمونه، ≥۲۰٪ از میانگین ۳۰ نمونهٔ قبل‌تر — دایرهٔ زرد
+  {id: "al-demo-2", en: "per_capita_buy_real", N: 20, pct: 40, dir: "up", base: "session",
+   conf: 30, style: "blink", on: true},  // سرانه خرید، ۲۰ نمونه، ≥۴۰٪ از ابتدای جلسه + تأیید ۳۰ نمونه — چشمک‌زن
+];
+let alRules = load(AL_LS_RULES);
+if (!alRules){ alRules = JSON.parse(JSON.stringify(ALERT_DEFAULT_RULES)); save(AL_LS_RULES, alRules); }
+let alLog = load(AL_LS_LOG) || [];
+let alBufDate = null, alBuf = {}, alState = {};
+let ALERT_NOW = new Map();    // نماد → ستون‌هایی که «الان» هشدار فعال دارند
+let ALERT_PAST = new Map();   // نماد → ستون‌هایی که امروز سابقهٔ هشدار دارند
+const AL_FIELD_EX = /^(hist_|bid_|ask_|trend_|avg_session_|flow_avg\d|vol_avg\d|val_avg\d|buy_power_avg\d|date_|fetch_|symbol|market_|data_|completeness|missing_|buy_sell_amount_side)/;
+const alertFieldOpts = () => DashPanels.unifiedFields().filter(f =>
+  !RULE_TEXT_FIELDS.has(f.en) && !AL_FIELD_EX.test(f.en));
+const alText = ru =>
+  `${EN2FA[ru.en] || ru.en}: میانگین ${ru.N} نمونهٔ اخیر ` +
+  (ru.dir === "up" ? `≥ +${ru.pct}٪` : ru.dir === "down" ? `≤ −${ru.pct}٪` : `|Δ| ≥ ${ru.pct}٪`) +
+  ` نسبت به ${AL_BASE_FA[ru.base]}` + (Number(ru.conf) > 0 ? ` با تأیید ${ru.conf} نمونهٔ قبل‌تر` : "");
+function alertSaveBuf(date){
+  try{ sessionStorage.setItem("pf_alert_buf_v1_" + date, JSON.stringify(alBuf));
+       sessionStorage.setItem("pf_alert_state_v1_" + date, JSON.stringify(alState)); }catch(e){}
+}
+function alertSample(rows, date){
+  const watch = alRules.filter(r => r.on !== false).map(r => r.en);
+  if (!watch.length) return;
+  if (alBufDate !== date){          // روز تازه → بافر و وضعیت صفر
+    alBufDate = date; alBuf = {}; alState = {};
+    try{ alBuf = JSON.parse(sessionStorage.getItem("pf_alert_buf_v1_" + date) || "{}") || {}; }catch(e){}
+    try{ alState = JSON.parse(sessionStorage.getItem("pf_alert_state_v1_" + date) || "{}") || {}; }catch(e){}
+  }
+  const now = Date.now();
+  for (const r of rows || []){
+    if (!r.symbol) continue;
+    const arr = alBuf[r.symbol] || (alBuf[r.symbol] = []);
+    const last = arr[arr.length - 1];
+    if (last && now - last.t < 20000){       // رفرشِ پشت‌سرهم = همان نمونه، فقط به‌روزرسانی
+      for (const en of watch){ const n = Number(r[en]); if (isFinite(n)) last.v[en] = n; }
+      continue;
+    }
+    const v = {};
+    for (const en of watch){ const n = Number(r[en]); if (isFinite(n)) v[en] = n; }
+    arr.push({t: now, v});
+    if (arr.length > AL_BUF_MAX) arr.splice(0, arr.length - AL_BUF_MAX);
+  }
+  alertSaveBuf(date);
+}
+function alLastTs(sym, id, date){
+  for (let i = alLog.length - 1; i >= 0; i--)
+    if (alLog[i].sym === sym && alLog[i].id === id && alLog[i].date === date) return alLog[i].ts;
+  return 0;
+}
+const alPass = (pct, dir, p) =>
+  dir === "up" ? pct >= p : dir === "down" ? pct <= -p : Math.abs(pct) >= p;
+function alertEval(rows, date){
+  const act = alRules.filter(r => r.on !== false);
+  const today = String(date || "?");
+  const now = Date.now();
+  const nowMap = new Map();
+  for (const r of rows || []){
+    if (!r.symbol) continue;
+    const arr = alBuf[r.symbol];
+    if (!arr || !arr.length) continue;
+    const hv = r.hist_vals || {};
+    const hitEn = [];
+    for (const ru of act){
+      const vals = [];
+      for (const s of arr){ const n = Number(s.v[ru.en]); if (isFinite(n)) vals.push(n); }
+      const n = Math.max(1, Number(ru.N) || 1);
+      if (vals.length < n) continue;                    // پنجرهٔ رصد هنوز پر نشده
+      const recAvg = vals.slice(-n).reduce((a, b) => a + b, 0) / n;
+      let base = null;
+      if (ru.base === "prev"){
+        if (vals.length < 2 * n) continue;              // 2N نمونه لازم است
+        base = vals.slice(-2 * n, -n).reduce((a, b) => a + b, 0) / n;
+      } else if (ru.base === "session"){
+        base = vals[0];
+      } else {
+        base = Number(hv[ru.en]);
+        if (!isFinite(base)) continue;
+      }
+      if (!isFinite(base) || Math.abs(base) < 1e-12) continue;
+      const p = Number(ru.pct) || 0;
+      const pct = (recAvg - base) / Math.abs(base) * 100;
+      let ok = alPass(pct, ru.dir, p);
+      const cN = Number(ru.conf) || 0;
+      if (ok && cN > 0){
+        /* تأیید = میانگین cN نمونهٔ قبل از پنجره هم باید نسبت به همان مبنا
+           همان‌جهت و با همان آستانه تغییر کرده باشد — یعنی تغییر تازه نیست
+           و در پنجرهٔ قبل‌تر هم ادامه داشته؛ برای مبنای «میانگین N نمونهٔ
+           قبل‌تر» تأیید به‌طور طبیعی همان مقایسهٔ اصلی است */
+        ok = false;
+        if (vals.length >= n + cN){
+          const cAvg = vals.slice(-(n + cN), -n).reduce((a, b) => a + b, 0) / cN;
+          ok = alPass((cAvg - base) / Math.abs(base) * 100, ru.dir, p);
+        }
+      }
+      const st = alState[r.symbol] || (alState[r.symbol] = {});
+      const was = !!(st[ru.id] && st[ru.id].hit);
+      st[ru.id] = {hit: ok};
+      if (ok){
+        hitEn.push(ru.en);
+        if (!was || now - alLastTs(r.symbol, ru.id, today) > AL_RELOG_MS){
+          alLog.push({id: ru.id, date: today, ts: now,
+                      hms: new Date().toTimeString().slice(0, 8),
+                      sym: r.symbol, en: ru.en,
+                      fa: EN2FA[ru.en] || ru.en, desc: alText(ru),
+                      val: Number(recAvg.toPrecision(6)),
+                      base: Number(base.toPrecision(6)), baseTxt: AL_BASE_FA[ru.base],
+                      pct: Math.round(pct * 10) / 10, style: ru.style});
+          if (alLog.length > AL_LOG_MAX) alLog.splice(0, alLog.length - AL_LOG_MAX);
+          save(AL_LS_LOG, alLog);
+        }
+      }
+    }
+    if (hitEn.length) nowMap.set(r.symbol, new Set(hitEn));
+  }
+  ALERT_NOW = nowMap;
+  const pastMap = new Map();
+  for (const a of alLog){
+    if (a.date !== today) continue;
+    if (!pastMap.has(a.sym)) pastMap.set(a.sym, new Set());
+    pastMap.get(a.sym).add(a.en);
+  }
+  ALERT_PAST = pastMap;
+  updateAlertCount();
+}
+function updateAlertCount(){
+  const el = document.getElementById("al-count");
+  if (!el) return;
+  const today = (dataInfo && dataInfo.date) || "?";
+  el.textContent = alLog.filter(a => a.date === today).length.toLocaleString("fa-IR");
+}
+/* پوشش سلول‌ها با نشان‌های هشدار روند — فقط سطر لایو؛ سطرهای جلسهٔ مبنا خاموش */
+function cellHTML(en, raw, row, isHist){
+  let html = cellHTMLBase(en, raw, row);
+  if (!isHist && row && row.symbol){
+    const nowSet = ALERT_NOW.get(row.symbol);
+    if (nowSet && nowSet.has(en)){
+      const ru = alRules.find(x => x.on !== false && x.en === en);
+      const tip = ru ? alText(ru) : "هشدار روند فعال";
+      if (ru && ru.style === "bg") html = `<span class="al-bg" title="هشدار روند فعال — ${tip}">${html}</span>`;
+      else if (ru && ru.style === "blink") html = `<span class="al-blink" title="هشدار روند فعال — ${tip}">${html}</span>`;
+      else html += ` <span class="al-dot" title="هشدار روند فعال — ${tip}">●</span>`;
+    } else {
+      const pastSet = ALERT_PAST.get(row.symbol);
+      if (pastSet && pastSet.has(en))
+        html += ` <span class="al-past" title="امروز برای این ستون هشدار روند ثبت شده — پنل 🔔">◦</span>`;
+    }
+  }
+  return html;
+}
+function addAlertRule(){
+  alRules.push({id: "al-" + Date.now(), en: "real_money_flow", N: 10, pct: 10,
+                dir: "up", base: "prev", conf: 0, style: "dot", on: true});
+  save(AL_LS_RULES, alRules); renderAlertRules();
+}
+function renderAlertRules(){
+  const box = document.getElementById("al-rules");
+  if (!box) return;
+  box.innerHTML = "";
+  for (const ru of alRules){
+    const row = document.createElement("div");
+    row.className = "al-row";
+    const opts = alertFieldOpts().map(f =>
+      `<option value="${f.en}"${f.en === ru.en ? " selected" : ""}>${f.fa}</option>`).join("");
+    row.innerHTML =
+      `<label class="dp-chip">ستون: <select data-al="en">${opts}</select></label>` +
+      `<label class="dp-chip">N نمونهٔ رصد: <input type="number" data-al="N" min="1" max="200" value="${ru.N}" style="width:56px"></label>` +
+      `<label class="dp-chip">٪تغییر: <input type="number" data-al="pct" min="0" value="${ru.pct}" style="width:56px"></label>` +
+      `<label class="dp-chip">جهت: <select data-al="dir">` +
+      ["up", "down", "both"].map(d => `<option value="${d}"${ru.dir === d ? " selected" : ""}>${AL_DIR_FA[d]}</option>`).join("") +
+      `</select></label>` +
+      `<label class="dp-chip">مبنا: <select data-al="base">` +
+      ["prev", "session", "prevday"].map(b => `<option value="${b}"${ru.base === b ? " selected" : ""}>${AL_BASE_FA[b]}</option>`).join("") +
+      `</select></label>` +
+      `<label class="dp-chip" title="۰ = خاموش؛ جهتِ تغییر باید نسبت به میانگین این تعداد نمونهٔ قبل از پنجره هم همان‌جهت باشد">تأیید با N قبل‌تر: <input type="number" data-al="conf" min="0" max="200" value="${ru.conf || 0}" style="width:52px"></label>` +
+      `<label class="dp-chip">سبک: <select data-al="style">` +
+      ["bg", "dot", "blink"].map(s => `<option value="${s}"${ru.style === s ? " selected" : ""}>${AL_STYLE_FA[s]}</option>`).join("") +
+      `</select></label>` +
+      `<label class="dp-chip"><input type="checkbox" data-al="on"${ru.on !== false ? " checked" : ""}> فعال</label>` +
+      `<button class="dp-btn" data-al-del="1" title="حذف این قاعدهٔ هشدار">🗑</button>`;
+    box.appendChild(row);
+    row.querySelectorAll("[data-al]").forEach(el => {
+      el.addEventListener("change", () => {
+        const k = el.dataset.al;
+        if (k === "on") ru.on = el.checked;
+        else if (k === "en") ru.en = el.value;
+        else ru[k] = Number(el.value);
+        save(AL_LS_RULES, alRules);
+        alertSample(currentRows(), (dataInfo && dataInfo.date) || "?");   // فیلد تازه → نمونه‌گیری
+        alertEval(currentRows(), (dataInfo && dataInfo.date) || "?");
+        renderAll(); renderAlertLog();
+      });
+    });
+    row.querySelector("[data-al-del]").addEventListener("click", () => {
+      alRules = alRules.filter(x => x.id !== ru.id);
+      save(AL_LS_RULES, alRules); renderAlertRules(); renderAll(); renderAlertLog();
+    });
+  }
+}
+function renderAlertLog(){
+  const box = document.getElementById("al-log-body");
+  if (!box) return;
+  const items = alLog.slice().reverse().slice(0, 120);
+  box.innerHTML = items.length ? items.map(a =>
+    `<tr><td>${a.date}</td><td>${a.hms}</td><td>${a.sym}</td><td>${a.fa}</td>` +
+    `<td>${a.desc}</td><td>${a.val}</td><td>${a.base}</td><td>${a.pct}٪</td></tr>`).join("")
+    : `<tr><td colspan="8" style="color:var(--mut)">هنوز هشداری ثبت نشده</td></tr>`;
+  const c = document.getElementById("al-log-count");
+  if (c) c.textContent = alLog.filter(a => a.date === ((dataInfo && dataInfo.date) || "?"))
+                              .length.toLocaleString("fa-IR");
+}
+function alertCSV(){
+  const head = ["تاریخ", "ساعت", "نماد", "ستون", "قاعده", "میانگین پنجره", "مبنا", "نوع مبنا", "٪تغییر", "سبک"];
+  const rows = alLog.map(a => [a.date, a.hms, a.sym, a.fa, a.desc, a.val, a.base, a.baseTxt, a.pct, AL_STYLE_FA[a.style] || a.style]);
+  const csv = "\uFEFF" + [head, ...rows].map(r =>
+    r.map(x => `"${String(x == null ? "" : x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.download = "trend_alerts_" + String((dataInfo && dataInfo.date) || "log").replace(/\//g, "-") + ".csv";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 500);
+}
+function buildAlertPanel(){
+  if (document.getElementById("al-panel")) return;
+  const p = document.createElement("div");
+  p.id = "al-panel";
+  p.innerHTML =
+    `<h3>🔔 هشدارهای روند جاری <span style="font-weight:400;font-size:12px;color:var(--mut)">— فقط همین داشبورد (دیده‌بان لایو)؛ هر تازه‌سازی جدول = یک نمونه (~۳۰ ثانیه)</span></h3>` +
+    `<div id="al-rules"></div>` +
+    `<button class="dp-btn" id="al-add">➕ افزودن هشدار</button>` +
+    `<div class="al-hint">قاعده: <b>میانگین پنجرهٔ N نمونهٔ اخیر</b> در برابر مبنا — «میانگین N نمونهٔ قبل‌تر» (نیازمند 2N نمونه)، «ابتدای جلسه» (اولین نمونهٔ امروز)، «جلسهٔ قبل» (سطر دوم ستون). ٪تغییر = (میانگین پنجره − مبنا) ÷ |مبنا| × ۱۰۰؛ «تأیید» یعنی میانگین cN نمونهٔ قبل از پنجره هم نسبت به همان مبنا همان‌جهت و با همان آستانه تغییر کرده باشد. صدور لبه‌ای است (گذار نابرقرار→برقرار) و در ماندگاری هر ۳۰ دقیقه دوباره ثبت می‌شود. سبک‌ها: رنگ پس‌زمینهٔ سلول، دایرهٔ زرد ●، چشمک‌زن. سلول‌های با سابقهٔ هشدارِ امروز نقطهٔ کوچک ◦ دارند.</div>` +
+    `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">` +
+    `<b>لاگ هشدارها</b> <span>امروز: <b id="al-log-count">۰</b></span>` +
+    `<button class="dp-btn" id="al-csv" title="خروجی CSV کل لاگ (با BOM برای اکسل فارسی)">📥 خروجی CSV</button>` +
+    `<button class="dp-btn" id="al-clear" title="پاک‌کردن کامل لاگ (بازیابی‌ناپذیر)">🗑 پاک‌کردن لاگ</button></div>` +
+    `<div class="al-log"><table><thead><tr><th>تاریخ</th><th>ساعت</th><th>نماد</th><th>ستون</th><th>قاعده</th><th>میانگین پنجره</th><th>مبنا</th><th>٪تغییر</th></tr></thead>` +
+    `<tbody id="al-log-body"></tbody></table></div>`;
+  document.body.appendChild(p);
+  document.getElementById("al-add").addEventListener("click", addAlertRule);
+  document.getElementById("al-csv").addEventListener("click", alertCSV);
+  /* بدون دیالوگ مرورگر — پاک‌کردن با دوکلیک: کلیک اول دکمه را «مطمئن؟» می‌کند
+     و کلیک دوم تا ۴ ثانیه پاک می‌کند (سیاست «صفر دیالوگ» پروژه) */
+  const clearBtn = document.getElementById("al-clear");
+  clearBtn.addEventListener("click", () => {
+    if (clearBtn.dataset.arm !== "1"){
+      clearBtn.dataset.arm = "1";
+      clearBtn.textContent = "مطمئن؟ کلیک دوباره";
+      setTimeout(() => { clearBtn.dataset.arm = ""; clearBtn.textContent = "🗑 پاک‌کردن لاگ"; }, 4000);
+      return;
+    }
+    clearBtn.dataset.arm = ""; clearBtn.textContent = "🗑 پاک‌کردن لاگ";
+    alLog = []; save(AL_LS_LOG, alLog);
+    ALERT_PAST = new Map(); renderAlertLog(); renderAll(); updateAlertCount();
+    try{ DashPanels.toast("لاگ هشدارها پاک شد"); }catch(e){}
+  });
+}
+buildAlertPanel();
+updateAlertCount();
+
 /* ───────── بارگذاری داده ───────── */
 function applyPayload(payload){
   if (payload && payload.replay && Array.isArray(payload.frames) && payload.frames.length){
@@ -1133,7 +1407,8 @@ function applyPayload(payload){
     .sort((a, b) => String(b[1].fetch_hms || "").localeCompare(String(a[1].fetch_hms || "")))[0];
   dataInfo.bank_newest = newest ? {symbol: newest[0], hms: newest[1].fetch_hms,
                                    date: newest[1].date_jalali} : null;
-  trackFlips(payload.rows, payload.date);   // وضعیت مقایسه‌ها برای فلش زرد
+  alertSample(payload.rows, payload.date);   // بافر نمونه‌های لایو برای هشدارهای روند
+  alertEval(payload.rows, payload.date);     // سنجش قواعد هشدار + ثبت لاگ (قبل از رندر)
   renderAll();
 }
 
@@ -1283,7 +1558,7 @@ document.getElementById("rp-start").addEventListener("click", () => {
 document.getElementById("rp-end").addEventListener("click", () => {
   stopPlay(); if (replay) applyFrame(replay.frames.length - 1);
 });
-/* گام ریبون بازپخش (درخواست کاربر) — یک «واحد حرکت» جلو/عقب؛ واحد = تعداد
+/* گام نوار بازپخش (درخواست کاربر) — یک «واحد حرکت» جلو/عقب؛ واحد = تعداد
    فریم در هر گام (پیش‌فرض ۱) و در همین مرورگر ذخیره می‌شود */
 const rpStep = dir => {
   if (!replay) return;

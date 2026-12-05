@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    dash_panels.js — داشبورد مشترک مدیریت (درخواست کاربر ۱۴۰۵-۰۹-۰۸)
    دو تب روی هر صفحهٔ جدول‌دار (دیده‌بان لایو، سابقهٔ نمادها و…):
-     ⚡ شروط      — گروه ۱ «مقدار ستون»: فیلد + مقدار/٪تغییر نسبت به جلسهٔ قبل + بیش/کمتر + آستانه
+     ⚡ فیلترها      — گروه ۱ «مقدار ستون»: فیلد + مقدار/٪تغییر نسبت به جلسهٔ قبل + بیش/کمتر + آستانه
                    گروه ۲ «مقایسه ۲ ستونی»: (فیلد ±عمل ±عدد) قیاس (فیلد ±عمل ±عدد) با >/</=
      💼 پرتفوی   — تعریف نماد + درصد وزنی؛ جایگزین فهرست ثابت نمادها؛ ترتیب جداول =
                    وزن نزولی
@@ -10,7 +10,7 @@
    نباشه داشبورد جدایی بعنوان داشبورد مدیریت پیش‌فرض داشته باشیم»)؛ تب
    «🎛 پیش‌فرض‌ها» حذف شد — تعریف‌ها همچنان بین صفحات مشترک و با سرور همگام‌اند.
    قواعد/پریست‌ها/پرتفوی در localStorage مشترک ذخیره می‌شوند تا در همهٔ صفحات در
-   دسترس باشند؛ فیلدهای هر صفحه را صاحبِ همان صفحه با init() می‌دهد. شرطی که
+   دسترس باشند؛ فیلدهای هر صفحه را صاحبِ همان صفحه با init() می‌دهد. فیلتری که
    فیلدش در صفحهٔ فعلی نیست، سنجیده نمی‌شود ولی از فهرست حذف نمی‌گردد.
    مصرف در صفحه:
      DashPanels.init({page, fields:[{en,fa,group}], num(r,en), hist(r,en),
@@ -58,7 +58,7 @@ let rules = load(LS_RULES) || [];
 rules.forEach(r => { if (!r.type) r.type = "col"; });   // قواعد قدیمی = گروه ۱
 let rulesMode = load(LS_RMODE) || "all";
 let presets = load(LS_PRESETS) || [];
-/* مجموعه‌شرط‌های نام‌دار — درخواست کاربر: «شروطی که تعریف می‌کنیم تحت نامی
+/* مجموعه‌فیلتر‌های نام‌دار — درخواست کاربر: «فیلترهای که تعریف می‌کنیم تحت نامی
    ذخیره شود تا در جداول قابل استفاده باشد». ساختار مثل پریست ستون‌ها:
    [{id, title, rules, mode}] — بین همهٔ صفحات مشترک و با سرور همگام. */
 let rulePresets = load(LS_RRULES) || [];
@@ -78,7 +78,7 @@ const persistAll = () => { save(LS_RULES, rules); save(LS_RMODE, rulesMode);
 
 /* ───────── همگام‌سازی وضعیت با سرور (درخواست کاربر: پرتفوی قبلی دوباره وارد نشود) ─────────
    سرور وضعیت را در data/ui_state.json نگه می‌دارد (GET/POST /api/ui_state) و
-   صفحه هنگام بالا آمدن، نسخهٔ تازه‌ترِ سرور را برمی‌دارد. نتیجه: پرتفوی/شروط/
+   صفحه هنگام بالا آمدن، نسخهٔ تازه‌ترِ سرور را برمی‌دارد. نتیجه: پرتفوی/فیلترها/
    پریست‌ها بین مرورگرها و بین file:// و http://localhost یکسان می‌مانند و با
    پاک‌شدن کش مرورگر هم از بین نمی‌روند. */
 let apiBase, remoteTimer = null;
@@ -161,15 +161,15 @@ const faName = en => {
 };
 const faOrKey = en => faName(en) || ("«" + en + "» — خارج از رجیستری مشترک");
 /* ───────── رجیستری واحد فیلدها — یک لیست برای همهٔ داشبوردها ─────────
-   درخواست کاربر: «هرجایی پیش‌فرض‌ها و شروط که تعریف می‌شود باید یکی باشد نه
+   درخواست کاربر: «هرجایی پیش‌فرض‌ها و فیلترها که تعریف می‌شود باید یکی باشد نه
    اینکه در هر داشبورد متفاوت باشد» + «تعداد ستون‌ها در پنجرهٔ انتخاب ستون‌ها
-   در داشبوردها یکی نیست» + «در یک داشبورد شرط تعریف می‌شود در دیگری
+   در داشبوردها یکی نیست» + «در یک داشبورد فیلتر تعریف می‌شود در دیگری
    Last_price - در این صفحه ناموجود». این لیست union همهٔ فیلدهای همهٔ
-   داشبوردهاست: پنجرهٔ ⚡ شروط و 🎛 پیش‌فرض‌ها (اینجا) و پنجرهٔ انتخاب ستون‌ها
+   داشبوردهاست: پنجرهٔ ⚡ فیلترها و 🎛 پیش‌فرض‌ها (اینجا) و پنجرهٔ انتخاب ستون‌ها
    (هر دو صفحه) همه از همین لیست می‌سازند — تعداد و ترتیب یکسان.
    فیلدِ داده‌نداشتهٔ صفحهٔ فعلی: در انتخابگر ستون خاکستری+تیک‌نخوردنی،
-   در دراپ‌داون شرط آزاد — شرطش در این صفحه فقط برقرار نمی‌شود (null) و
-   در صفحهٔ دارای داده همان شرط کار می‌کند؛ دیگر پیام «ناموجود» وجود ندارد.
+   در دراپ‌داون فیلتر آزاد — فیلترش در این صفحه فقط برقرار نمی‌شود (null) و
+   در صفحهٔ دارای داده همان فیلتر کار می‌کند؛ دیگر پیام «ناموجود» وجود ندارد.
    نگهداری: scripts/gen_registry.py این بلوک را از GROUPS/HFIELDS صفحات
    تولید و درج می‌کند — فیلد تازه را در صفحه تعریف کنید و دوباره اجرا کنید. */
 const REGISTRY = [
@@ -330,10 +330,10 @@ const REGISTRY = [
   {en: "fetch_error", fa: "خطای دریافت", group: "وضعیت بازار"},
 ];
 const unifiedFields = () => REGISTRY.slice();
-/* فیلدهای عددی — برای دراپ‌داون شروط؛ از رجیستری واحد (لیست یکسان در همهٔ
+/* فیلدهای عددی — برای دراپ‌داون فیلترها؛ از رجیستری واحد (لیست یکسان در همهٔ
    داشبوردها). فیلدهای متنی (وضعیت/روند/تاریخ و…) قیاس عددی بی‌معنا دارند و
    فقط در «پیش‌فرض‌ها» (ستون‌ها) مجازند. فیلدِ داده‌نداشتهٔ این صفحه هم در
-   لیست هست — شرطش فقط برقرار نمی‌شود؛ در صفحهٔ دارایِ داده کار می‌کند. */
+   لیست هست — فیلترش فقط برقرار نمی‌شود؛ در صفحهٔ دارایِ داده کار می‌کند. */
 const numFields = () => unifiedFields()
   .filter(f => !(adapter.isText && adapter.isText(f.en)));
 function sideVal(r, s){
@@ -341,7 +341,7 @@ function sideVal(r, s){
   /* کندل جاری/کندل قبل (درخواست کاربر): هر طرف مقایسهٔ ۲ ستونی می‌تواند به‌جای
      مقدارِ همین ردیف، مقدار «کندل قبل» همان فیلد را مبنا بگیرد — مثال:
      «ورود پول ×1.2 بیشتر از ورود پول ×1 [کندل قبل]». سابقه از adapter.hist؛
-     اگر نداشت یا نامعتبر بود، شرط برقرار نمی‌شود (null). */
+     اگر نداشت یا نامعتبر بود، فیلتر برقرار نمی‌شود (null). */
   let f = null;
   if (s.h === "prev" && adapter.hist){
     const p = adapter.hist(r, s.en);
@@ -381,12 +381,18 @@ function evalRule(r, ru){
   return {hit: ru.op === "gt" ? cur > th : cur < th, cur};
 }
 const activeRules = () => rules.filter(ru => ru.on !== false);
-const rulesActive = () => activeRules().length > 0;
-const activeCount = () => activeRules().length;
+/* 🚫 کلید قطع فیلترها — دکمهٔ «بدون فیلتر» (بازخورد کاربر ۱۴۰۵-۰۹-۰۹): روشن =
+   هیچ فیلتری سنجیده نمی‌شود (نشان/ته‌رنگ حذف) ولی تعریف‌ها دست‌نخورده می‌مانند؛
+   در هر دو داشبورد (دیده‌بان لایو / سابقهٔ نمادها) اثر دارد */
+const LS_FOFF = "dp_filters_off_v1";
+let filtersOff = load(LS_FOFF) === true;
+const effRules = () => filtersOff ? [] : activeRules();
+const rulesActive = () => effRules().length > 0;
+const activeCount = () => effRules().length;
 function ruleHits(r){
   const out = [];
   if (!rulesActive()) return out;
-  for (const ru of activeRules()){
+  for (const ru of effRules()){
     const res = evalRule(r, ru);
     if (res && res.hit)
       out.push({rule: ru, en: ru.type === "cmp2" ? ru.L.en : ru.en,
@@ -395,7 +401,7 @@ function ruleHits(r){
   return out;
 }
 function rowHit(r, hits){
-  const on = activeRules();
+  const on = effRules();
   if (!on.length) return false;
   const hs = hits || ruleHits(r);
   const hitSet = new Set(hs.map(h => h.rule.id));
@@ -484,7 +490,7 @@ function ensureView(){
   viewEl.innerHTML = `
   <div class="dp-head">
     <div class="dp-title">🧭 داشبورد مدیریت</div>
-    <button class="dp-tabbtn" data-tab="rules">⚡ شروط</button>
+    <button class="dp-tabbtn" data-tab="rules">⚡ فیلترها</button>
     <button class="dp-tabbtn" data-tab="pf">💼 پرتفوی</button>
     <span class="dp-chip" id="dp-pageinfo"></span>
     <span style="flex:1"></span>
@@ -492,27 +498,27 @@ function ensureView(){
   </div>
   <div class="dp-pane" data-pane="rules">
     <div class="dp-row" style="background:transparent;border:none;padding:4px 2px">
-      <button class="dp-btn" id="dp-add-col">➕ شرط «مقدار ستون»</button>
-      <button class="dp-btn" id="dp-add-cmp2">➕ شرط «مقایسه ۲ ستونی»</button>
-      <button class="dp-btn" id="dp-demo" hidden>شروط پیشنهادی</button>
+      <button class="dp-btn" id="dp-add-col">➕ فیلتر «مقدار ستون»</button>
+      <button class="dp-btn" id="dp-add-cmp2">➕ فیلتر «مقایسه ۲ ستونی»</button>
+      <button class="dp-btn" id="dp-demo" hidden>فیلترها پیشنهادی</button>
       <button class="dp-btn del" id="dp-clear">حذف همه</button>
-      <label class="dp-chip" title="ته‌رنگ سطر: همه = سطری که هر شروطش برقرار است (AND)، هرکدام = کافی است یکی برقرار شود (OR)">ترکیب سطر:
-        <select id="dp-mode"><option value="all">همهٔ شروط</option><option value="any">هرکدام</option></select>
+      <label class="dp-chip" title="ته‌رنگ سطر: همه = سطری که هر فیلترهاش برقرار است (AND)، هرکدام = کافی است یکی برقرار شود (OR)">ترکیب سطر:
+        <select id="dp-mode"><option value="all">همهٔ فیلترها</option><option value="any">هرکدام</option></select>
       </label>
     </div>
     <div class="dp-row">
-      <span class="dp-tag">مجموعه‌شرط با نام</span>
-      <input type="text" id="dp-rulep-title" placeholder="عنوان مجموعهٔ شرط (مثلاً: ورود پول قوی)" title="شروط فعلیِ این صفحه با این عنوان ذخیره می‌شود؛ تعریف بین همهٔ داشبوردها مشترک است و با سرور همگام می‌ماند">
-      <button class="dp-btn primary" id="dp-rulep-save" title="همهٔ شروط فعلی + حالت «ترکیب سطر» با این عنوان ذخیره می‌شود؛ بعداً در هر جدول با دکمهٔ ⚡ (نوار بالا یا همین‌جا) قابل اعمال است">💾 ذخیرهٔ شروط فعلی</button>
-      <select id="dp-rulep-sel" title="مجموعه‌شرط‌های ذخیره‌شده"></select>
-      <button class="dp-btn" id="dp-rulep-load" title="شروط فعلی این جدول را با همین مجموعه جایگزین می‌کند (شروط قبلی حذف می‌شوند)">📥 جایگزینی</button>
-      <button class="dp-btn" id="dp-rulep-add" title="شرط‌های این مجموعه به شروط فعلی اضافه می‌شوند — شروط قبلی می‌مانند">➕ افزودن</button>
-      <button class="dp-btn" id="dp-rulep-upd" title="همین مجموعهٔ ذخیره‌شده با شروطِ فعلی به‌روزرسانی می‌شود (بعد از تغییر شروط، تغییر را در مجموعه بنویسید)">✏️ به‌روزرسانی</button>
+      <span class="dp-tag">مجموعه‌فیلتر با نام</span>
+      <input type="text" id="dp-rulep-title" placeholder="عنوان مجموعهٔ فیلتر (مثلاً: ورود پول قوی)" title="فیلترها فعلیِ این صفحه با این عنوان ذخیره می‌شود؛ تعریف بین همهٔ داشبوردها مشترک است و با سرور همگام می‌ماند">
+      <button class="dp-btn primary" id="dp-rulep-save" title="همهٔ فیلترها فعلی + حالت «ترکیب سطر» با این عنوان ذخیره می‌شود؛ بعداً در هر جدول با دکمهٔ ⚡ (نوار بالا یا همین‌جا) قابل اعمال است">💾 ذخیرهٔ فیلترها فعلی</button>
+      <select id="dp-rulep-sel" title="مجموعه‌فیلتر‌های ذخیره‌شده"></select>
+      <button class="dp-btn" id="dp-rulep-load" title="فیلترها فعلی این جدول را با همین مجموعه جایگزین می‌کند (فیلترها قبلی حذف می‌شوند)">📥 جایگزینی</button>
+      <button class="dp-btn" id="dp-rulep-add" title="فیلترهای این مجموعه به فیلترها فعلی اضافه می‌شوند — فیلترها قبلی می‌مانند">➕ افزودن</button>
+      <button class="dp-btn" id="dp-rulep-upd" title="همین مجموعهٔ ذخیره‌شده با فیلترهاِ فعلی به‌روزرسانی می‌شود (بعد از تغییر فیلترها، تغییر را در مجموعه بنویسید)">✏️ به‌روزرسانی</button>
       <button class="dp-btn del" id="dp-rulep-del" title="حذف کامل این مجموعهٔ ذخیره‌شده">🗑</button>
     </div>
     <div class="dp-note">گروه ۱ «مقدار ستون»: فیلد + (مقدار یا ٪تغییر نسبت به جلسهٔ قبل) + کمتر/بیشتر + عدد آستانه.
       گروه ۲ «مقایسه ۲ ستونی»: هر طرف = فیلد + عمل چهارگانه (+ − × ÷) + عدد؛ قیاس دو طرف با بیشتر/کمتر/مساوی.
-      شرطِ برقرار → نشان زرد ⚡ روی سلول فیلد (طرف اول در مقایسه ۲ ستونی) + ته‌رنگ سطر.</div>
+      فیلترِ برقرار → نشان زرد ⚡ روی سلول فیلد (طرف اول در مقایسه ۲ ستونی) + ته‌رنگ سطر.</div>
     <div id="dp-rules-list"></div>
   </div>
   <div class="dp-pane" data-pane="pf" hidden>
@@ -548,7 +554,7 @@ function ensureView(){
   // تب‌ها
   viewEl.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
   viewEl.querySelector("#dp-close").addEventListener("click", close);
-  // شروط
+  // فیلترها
   viewEl.querySelector("#dp-add-col").addEventListener("click", () => {
     rules.push({id: Date.now() + Math.random(), type: "col",
                 en: firstNumField() || (adapter.fields[0] || {}).en,
@@ -575,14 +581,14 @@ function ensureView(){
   modeSel.addEventListener("change", () => {
     rulesMode = modeSel.value; save(LS_RMODE, rulesMode); renderRules(); notify();
   });
-  /* مجموعه‌شرط‌های نام‌دار (درخواست کاربر: «شروطی که تعریف می‌کنیم تحت نامی
+  /* مجموعه‌فیلتر‌های نام‌دار (درخواست کاربر: «فیلترهای که تعریف می‌کنیم تحت نامی
      ذخیره شود تا در جداول قابل استفاده باشد») — ذخیره/جایگزینی/افزودن/
      به‌روزرسانی/حذف؛ اعمال از همین‌جا یا دکمهٔ ⚡ نوار بالای هر جدول */
   const rulepSel = viewEl.querySelector("#dp-rulep-sel");
   viewEl.querySelector("#dp-rulep-save").addEventListener("click", () => {
     const title = viewEl.querySelector("#dp-rulep-title").value.trim();
-    if (!title){ toast("برای مجموعهٔ شرط عنوان بنویسید"); return; }
-    if (!rules.length){ toast("اول شرط تعریف کنید — لیست شروط خالی است"); return; }
+    if (!title){ toast("برای مجموعهٔ فیلتر عنوان بنویسید"); return; }
+    if (!rules.length){ toast("اول فیلتر تعریف کنید — لیست فیلترها خالی است"); return; }
     rulePresets.push({id: Date.now() + Math.random(), title,
                       rules: JSON.parse(JSON.stringify(rules)), mode: rulesMode});
     persistRulePresets(); renderRulePresets(); renderBars();
@@ -601,7 +607,7 @@ function ensureView(){
   viewEl.querySelector("#dp-rulep-upd").addEventListener("click", () => {
     const p = rulePresets.find(x => String(x.id) === String(rulepSel.value));
     if (!p){ toast("اول یک مجموعهٔ ذخیره‌شده انتخاب کنید"); return; }
-    if (!rules.length){ toast("شروط فعلی خالی است — چیزی برای به‌روزرسانی نیست"); return; }
+    if (!rules.length){ toast("فیلترها فعلی خالی است — چیزی برای به‌روزرسانی نیست"); return; }
     p.rules = JSON.parse(JSON.stringify(rules)); p.mode = rulesMode;
     persistRulePresets(); renderRulePresets(); renderBars();
   });
@@ -761,7 +767,7 @@ const firstNumField = () => {
   return fs.length ? fs[0].en : null;
 };
 
-/* ───────── تب شروط ───────── */
+/* ───────── تب فیلترها ───────── */
 function fldOptions(sel){
   const groups = {};
   numFields().forEach(f =>
@@ -794,7 +800,7 @@ function renderRulePresets(){
   if (!sel) return;
   sel.innerHTML = rulePresets.length
     ? rulePresets.map(p =>
-        `<option value="${p.id}">${p.title} (${(p.rules || []).length} شرط)</option>`).join("")
+        `<option value="${p.id}">${p.title} (${(p.rules || []).length} فیلتر)</option>`).join("")
     : '<option value="">— مجموعهٔ ذخیره‌شده‌ای نیست —</option>';
 }
 function renderRules(){
@@ -803,7 +809,7 @@ function renderRules(){
   const demoBtn = viewEl.querySelector("#dp-demo");
   demoBtn.hidden = !adapter.demo;
   if (!rules.length){
-    list.innerHTML = '<div class="dp-note" style="padding:18px;text-align:center">شرطی تعریف نشده — یکی از دکمه‌های «➕» یا «شروط پیشنهادی» را بزنید.</div>';
+    list.innerHTML = '<div class="dp-note" style="padding:18px;text-align:center">فیلتری تعریف نشده — یکی از دکمه‌های «➕» یا «فیلترها پیشنهادی» را بزنید.</div>';
     return;
   }
   list.innerHTML = rules.map((ru, i) => {
@@ -818,7 +824,7 @@ function renderRules(){
         <input type="number" step="any" data-act="L.num" data-i="${i}" value="${ru.L.num ?? ""}" title="مقدار عددی طرف اول">
         <select data-act="L.h" data-i="${i}" title="مبنای طرف اول — کندل جاری یا کندل قبل">${candleOpts(ru.L.h)}</select>
         <span>)</span>
-        <select data-act="cmp" data-i="${i}" title="شرط قیاس">${cmpOpts(ru.cmp)}</select>
+        <select data-act="cmp" data-i="${i}" title="فیلتر قیاس">${cmpOpts(ru.cmp)}</select>
         <span>(</span>
         <select class="dp-fld" data-act="R.en" data-i="${i}">${fldOptions(ru.R.en)}</select>
         <select data-act="R.ar" data-i="${i}" title="عمل محاسباتی">${arOpts(ru.R.ar)}</select>
@@ -826,7 +832,7 @@ function renderRules(){
         <select data-act="R.h" data-i="${i}" title="مبنای طرف دوم — کندل جاری یا کندل قبل">${candleOpts(ru.R.h)}</select>
         <span>)</span>
         <span class="dp-hits">${hitsPreview(ru)}</span>
-        <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف شرط">🗑</button>
+        <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف فیلتر">🗑</button>
       </div>`;
     }
     return `<div class="dp-row${ru.on === false ? " off" : ""}">
@@ -844,7 +850,7 @@ function renderRules(){
       </select>
       <input type="number" step="any" data-act="value" data-i="${i}" value="${ru.value ?? ""}" placeholder="مقدار" title="عدد آستانه">
       <span class="dp-hits">${hitsPreview(ru)}</span>
-      <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف شرط">🗑</button>
+      <button class="dp-btn del" data-act="del" data-i="${i}" title="حذف فیلتر">🗑</button>
     </div>`;
   }).join("");
   list.querySelectorAll("[data-act]").forEach(el => {
@@ -901,11 +907,11 @@ function deleteColPreset(id){
 
 /* ───────── اعمال پریست‌ها — ساختار واحد برای همهٔ داشبوردها ─────────
    درخواست کاربر: «یک ساختاری تعریف کن که کلیه دکمه‌های تعریفی پیش‌فرض و
-   شروط پیش‌فرض برای همه داشبوردها کار کند چون همه اینها جدول دارد نیاز به
-   انتخاب ستون و اجرای شرط دارد». هر صفحه فقط:
+   فیلترها پیش‌فرض برای همه داشبوردها کار کند چون همه اینها جدول دارد نیاز به
+   انتخاب ستون و اجرای فیلتر دارد». هر صفحه فقط:
    ۱) <span id="pf-preset-btns"></span> در نوار ابزارش،
    ۲) یک خط بعد از DashPanels.init:  DashPanels.mountPresetBar("#pf-preset-btns")
-   نوار خودش دکمه‌های 🎛 مجموعه‌ستون و ⚡ مجموعه‌شرط را می‌سازد و با هر
+   نوار خودش دکمه‌های 🎛 مجموعه‌ستون و ⚡ مجموعه‌فیلتر را می‌سازد و با هر
    تغییر/همگام‌سازی خودش را تازه می‌کند — بدون توابع per-page مثل
    renderPresetButtons که در برخی صفحات فراموش می‌شد (عامل خرابی history).
 
@@ -945,7 +951,7 @@ function resolveCols(cols){
   });
   return {cols: out, skipped};
 }
-/* نگاشت فیلد یک شرط به معادلِ همین صفحه — «شروط ذخیره‌شده در جداول قابل
+/* نگاشت فیلد یک فیلتر به معادلِ همین صفحه — «فیلترها ذخیره‌شده در جداول قابل
    استفاده». معیارِ نگاشت «داده‌دار بودن در صفحهٔ فعلی» است نه داشتنِ نام فارسی
    (faName با fallback رجیستری برای همهٔ فیلدهای شناخته‌شده مقدار دارد). */
 const mapFieldEn = en => (!en || pageHas(en)) ? en
@@ -987,7 +993,7 @@ function renderBars(){
     const colBtns = presets.map(p =>
       `<button class="btn" data-pbar="col" data-id="${p.id}" title="اعمال مجموعه‌ستون «${p.title}» روی جدول همین صفحه — ${(p.cols || []).length} فیلد ذخیره‌شده؛ ستون‌های هم‌مفهوم بین صفحات خودکار نگاشت می‌شوند">🎛 ${p.title}</button>`);
     const ruleBtns = rulePresets.map(p =>
-      `<button class="btn" data-pbar="rule" data-id="${p.id}" title="اعمال مجموعهٔ شرط «${p.title}» روی جدول همین صفحه — ${(p.rules || []).length} شرط، جایگزین شروط فعلی می‌شود؛ ویرایش در تب ⚡ شروط داشبورد مدیریت">⚡ ${p.title}</button>`);
+      `<button class="btn" data-pbar="rule" data-id="${p.id}" title="اعمال مجموعهٔ فیلتر «${p.title}» روی جدول همین صفحه — ${(p.rules || []).length} فیلتر، جایگزین فیلترها فعلی می‌شود؛ ویرایش در تب ⚡ فیلترها داشبورد مدیریت">⚡ ${p.title}</button>`);
     wrap.innerHTML = colBtns.join("") + ruleBtns.join("");
     wrap.querySelectorAll("[data-pbar]").forEach(b =>
       b.addEventListener("click", () =>
@@ -999,10 +1005,10 @@ function mountPresetBar(sel){
   const w = typeof sel === "string" ? document.querySelector(sel) : sel;
   if (!w || bars.includes(w)) return;
   bars.push(w);
-  listeners.push(renderBars);   // با هر تغییر شروط/پریست/همگام‌سازی از سرور تازه شود
+  listeners.push(renderBars);   // با هر تغییر فیلترها/پریست/همگام‌سازی از سرور تازه شود
   renderBars();
 }
-/* شروط پیش‌فرض آغازین (اختیاری) — صفحه می‌تواند در init بدهد:
+/* فیلترها پیش‌فرض آغازین (اختیاری) — صفحه می‌تواند در init بدهد:
    seedRules: [{title, rules:[…], mode}] — مثل seed پریست ستون‌ها، فقط بار اول */
 function seedRulePresets(){
   if (load(LS_RSEED) || rulePresets.length) return;
@@ -1188,7 +1194,7 @@ function toggle(tab){ ensureView(); if (viewEl.hidden) open(tab); else close(); 
 const LS_SEED = "pf_presets_seeded_v1";
 /* پیش‌فرض‌های آغازین واحد — هر داشبوردی اولین بار اجرا شود همین‌ها را می‌سازد
    (درخواست کاربر: «هرچه داشبور هست بصورت دیفالت پیش‌فرض‌ها ستون‌ها /
-   مجموعه شرط‌ها اضافه شود»). چون تعریف‌ها بین صفحات مشترک است، فقط بار اول
+   مجموعه فیلترها اضافه شود»). چون تعریف‌ها بین صفحات مشترک است، فقط بار اول
    هر نصب ساخته می‌شوند و همهٔ داشبوردها همان‌ها را می‌بینند؛ ستون‌های
    هم‌مفهوم بین صفحات با resolveCols خودکار نگاشت می‌شوند. */
 const DEFAULT_PRESETS = [
@@ -1244,7 +1250,12 @@ window.DashPanels = {
                                                 rules: (p.rules || []).length,
                                                 mode: p.mode || "all"})),
   applyPreset: applyColPreset,        // مجموعه‌ستون — همهٔ صفحات، با نگاشت هم‌مفهوم‌ها
-  applyRulePreset,                    // مجموعه‌شرط — همهٔ صفحات، با نگاشت فیلدها
+  applyRulePreset,                    // مجموعه‌فیلتر — همهٔ صفحات، با نگاشت فیلدها
+  /* 🚫 بدون فیلتر — کلید قطع مشترک همهٔ صفحات (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) */
+  filtersOff: () => filtersOff,
+  toggleFiltersOff: () => { filtersOff = !filtersOff; save(LS_FOFF, filtersOff);
+                            renderRules(); notify(); return filtersOff; },
+  addChangeListener: f => listeners.push(f),
   /* مدیریت پریست ستون از مودال «انتخاب ستون‌ها» — جایگزین تب حذف‌شدهٔ پیش‌فرض‌ها */
   saveColPreset,                      // ذخیرهٔ مجموعهٔ ستون با عنوان → id
   updateColPreset,                    // به‌روزرسانی/تغییرنام پریست ذخیره‌شده
@@ -1252,7 +1263,7 @@ window.DashPanels = {
   currentCols: () => (adapter.cols ? adapter.cols() : []),   // ستون‌های نمایانِ جدول فعلی
   toast,   // پیام شناور غیرمودالی — جایگزین دیالوگ‌های مرورگر
   toast,   // پیام شناور غیرمودالی — جایگزین دیالوگ‌های مرورگر
-  mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + شروط)
+  mountPresetBar,                     // ساختار واحد نوار دکمه‌ها (ستون‌ها + فیلترها)
   resolveCols,                        // نگاشت شناسه‌های ستون به معادل همین صفحه
   unifiedFields,                      // رجیستری واحد فیلدها — لیست یکسان همه‌جا
   pageHas,                            // آیا این فیلد در صفحهٔ فعلی داده دارد؟

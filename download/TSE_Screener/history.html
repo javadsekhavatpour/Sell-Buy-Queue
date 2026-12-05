@@ -109,7 +109,8 @@
   <button class="btn" id="btn-collect">⬇ جمع‌آوری سابقه (آنلاین)</button>
   <button class="btn" id="btn-collect-pf" title="سابقهٔ روزانهٔ نمادهای پرتفوی را از TSETMC می‌گیرد و در بانک سابقه می‌ریزد — بعد از آن همهٔ نمادهای پرتفوی در همین داشبورد با ⭐ ظاهر می‌شوند">⬇ سابقهٔ پرتفوی</button>
   <button class="btn" id="btn-xlsx" title="گزارش اکسل با ستون‌های انتخابی — نماد انتخابی یا همهٔ نمادها">⬇ گزارش اکسل</button>
-  <button class="btn" id="btn-hrules" title="داشبورد شروط — گروه ۱ «مقدار ستون» و گروه ۲ «مقایسه ۲ ستونی» (فیلد±عمل±عدد قیاس فیلد±عمل±عدد)؛ روی سطرهای همین جدول سنجیده می‌شود — تعریف‌ها مشترک با دیده‌بان لایو">⚡ شروط</button>
+  <button class="btn" id="btn-hrules" title="داشبورد فیلترها — گروه ۱ «مقدار ستون» و گروه ۲ «مقایسه ۲ ستونی» (فیلد±عمل±عدد قیاس فیلد±عمل±عدد)؛ روی سطرهای همین جدول سنجیده می‌شود — تعریف‌ها مشترک با دیده‌بان لایو">⚡ فیلترها</button>
+  <button class="btn" id="btn-nofilter" title="غیرفعال‌کردن همهٔ فیلترهای اعمال‌شده روی جدول — تعریف‌ها دست‌نخورده می‌مانند؛ با کلیک دوباره فعال می‌شوند">🚫 بدون فیلتر</button>
   <button class="btn" id="btn-hpf" title="پرتفوی — نماد + درصد وزنی؛ ترتیب نمادها در جدول بر اساس وزن نزولی؛ تعریف مشترک با دیده‌بان لایو">💼 پرتفوی</button>
   <button class="btn" id="btn-hcols" title="افزودن/حذف ستون‌های جدول — انتخاب در همین مرورگر ذخیره می‌شود">ستون‌ها ▾</button>
   <label title="تعداد روزهای بایگانی در portfoli_history — حداقل ۳۰ تا ۹۰ روز">بازهٔ بایگانی (روز):
@@ -163,7 +164,7 @@
 </table>
 </div>
 <div class="log" id="log"></div>
-<script src="dash_panels.js?v=8"></script>
+<script src="dash_panels.js?v=9"></script>
 <script>
 // ستون‌های جدول سابقه — (کلید داده، برچسب)؛ مدیریت افزودن/حذف مثل دیده‌بان لایو
 const HCOLS = [
@@ -194,9 +195,9 @@ const HCOLS = [
   ["vol5_pct", "حجم نسبت به میانگین ۵ روزه (٪)"],
   ["vol30_pct", "حجم نسبت به میانگین ۳۰ روزه (٪)"],
   /* فیلدهای هم‌نام دیده‌بان لایو — رجیستری واحد داشبوردها (درخواست کاربر:
-     «پیش‌فرض‌ها و شروط که تعریف می‌شود باید یکی باشد») — سرور همین‌ها را از
+     «پیش‌فرض‌ها و فیلترها که تعریف می‌شود باید یکی باشد») — سرور همین‌ها را از
      بانک خام TSETMC می‌سازد (history_dashboard.py → PARITY_COLS)؛ جزء
-     پیش‌فرض نمایش نیستند، ولی در پنجرهٔ ستون‌ها و شروط و پریست‌ها موجودند */
+     پیش‌فرض نمایش نیستند، ولی در پنجرهٔ ستون‌ها و فیلترها و پریست‌ها موجودند */
   ["last_price", "آخرین قیمت"], ["open_price", "اولین قیمت"],
   ["yesterday_price", "قیمت دیروز"], ["daily_high", "بالاترین روز"],
   ["daily_low", "پایین‌ترین روز"], ["min_allowed_price", "کف مجاز"],
@@ -273,7 +274,7 @@ async function loadData(){
     const j = await r.json();
     if (!j.ok){ document.getElementById("st").textContent = j.error || "داده‌ای نیست"; return; }
     DATA = j;
-    buildPrevIndex();   // سطرِ روز قبل هر سطر — برای شرط «٪تغییر نسبت به جلسهٔ قبل»
+    buildPrevIndex();   // سطرِ روز قبل هر سطر — برای فیلتر «٪تغییر نسبت به جلسهٔ قبل»
     rowLimit = PAGE;  // نماد تازه ← صفحه‌بندی از اول
     const sel = document.getElementById("sym");
     sel.innerHTML = `<option value="*">همهٔ نمادها</option>` +
@@ -398,12 +399,12 @@ function render(){
     // «همهٔ نمادها» = یک سطر بروز از هر نماد؛ نماد مشخص = صفحه‌بندی ۳۰تایی
     const show = pick === "*" ? rows : rows.slice(0, rowLimit);
     rendered += show.length;
-    // شروط کاربر (دو گروه) — ته‌رنگ سطر برقرار + نشان ⚡ روی سلول فیلد طرف اول
+    // فیلترها کاربر (دو گروه) — ته‌رنگ سطر برقرار + نشان ⚡ روی سلول فیلد طرف اول
     html += show.map(r => {
       const hits = DashPanels.rulesActive() ? DashPanels.ruleHits(r) : [];
       const hitCls = DashPanels.rowHit(r, hits) ? ' class="dp-hit"' : "";
-      // نشان ⚡ کنار نام نماد فقط برای شرط‌های بی‌ستون (ستون فیلدشان در جدول
-      // باز نیست — بازخورد کاربر ۱۴۰۵-۰۹-۰۹)؛ شرط‌های ستون‌دار روی سلول
+      // نشان ⚡ کنار نام نماد فقط برای فیلترهای بی‌ستون (ستون فیلدشان در جدول
+      // باز نیست — بازخورد کاربر ۱۴۰۵-۰۹-۰۹)؛ فیلترهای ستون‌دار روی سلول
       // همان فیلد نشان می‌گیرند
       const hidHits = hits.filter(x => !visible.includes(x.en));
       const symHit = hidHits.length
@@ -589,10 +590,10 @@ document.getElementById("btn-collect").onclick = async () => {
     }
   }
 };
-/* ═════════ اتصال داشبورد مشترک مدیریت (dash_panels.js) — شروط/پیش‌فرض‌ها/پرتفوی ═════════
+/* ═════════ اتصال داشبورد مشترک مدیریت (dash_panels.js) — فیلترها/پیش‌فرض‌ها/پرتفوی ═════════
    فیلدهای همین صفحه با گروه‌بندی دلخواه؛ «٪تغییر نسبت به جلسهٔ قبل» در این
    صفحه = تغییر نسبت به سطر روز قبلِ همان نماد (prevOf). تعریف‌ها در localStorage
-   مشترک‌اند — شرطی که در دیده‌بان لایو ساخته شده اینجا هم دیده و سنجیده می‌شود. */
+   مشترک‌اند — فیلتری که در دیده‌بان لایو ساخته شده اینجا هم دیده و سنجیده می‌شود. */
 const HFIELDS = [
   {en: "close_price", fa: "قیمت پایانی", group: "معاملات"},
   {en: "pct_close", fa: "٪ نوسان پایانی", group: "معاملات"},
@@ -696,14 +697,24 @@ DashPanels.init({
   onChange: () => { render(); refreshColPresetSel(); },
   cols: () => visible.slice(),   // برای «📥 ستون‌های فعلیِ جدول» در ویرایش پریست
   symbols: () => DATA ? DATA.symbols.map(s => s.name) : [],
-  apiBase: "",   // همان‌مبدأ — پرتفوی/شروط/پریست‌ها با data/ui_state.json سرور همگام می‌مانند
+  apiBase: "",   // همان‌مبدأ — پرتفوی/فیلترها/پریست‌ها با data/ui_state.json سرور همگام می‌مانند
 });
-/* دکمه‌های پریست (🎛 مجموعه‌ستون + ⚡ مجموعه‌شرط) — ساختار واحد dash_panels:
+/* دکمه‌های پریست (🎛 مجموعه‌ستون + ⚡ مجموعه‌فیلتر) — ساختار واحد dash_panels:
    خودش رندر می‌کند و با هر تغییر/همگام‌سازی تازه می‌شود. قبلاً
    renderPresetButtons فقط داخل onChange صدا زده می‌شد و در استارت صفحه
    دکمه‌ها ظاهر نمی‌شدند — عامل «کار نکردن پیش‌فرض‌ها در این داشبورد». */
 DashPanels.mountPresetBar("#pf-preset-btns");
 document.getElementById("btn-hrules").onclick = () => DashPanels.open("rules");
+/* 🚫 بدون فیلتر — کلید قطع مشترک در dash_panels (بازخورد کاربر ۱۴۰۵-۰۹-۰۹) */
+const btnNoFilter = document.getElementById("btn-nofilter");
+function syncNoFilterBtn(){
+  const off = DashPanels.filtersOff();
+  btnNoFilter.classList.toggle("on", off);
+  btnNoFilter.textContent = off ? "🚫 بدون فیلتر (غیرفعال)" : "🚫 بدون فیلتر";
+}
+btnNoFilter.addEventListener("click", () => { DashPanels.toggleFiltersOff(); syncNoFilterBtn(); });
+DashPanels.addChangeListener(syncNoFilterBtn);
+syncNoFilterBtn();
 document.getElementById("btn-hpf").onclick = () => DashPanels.open("pf");
 /* n روز قبل — درخواست کاربر: دیفالت ۱ (آخرین تاریخ + روز قبل تا مقایسه ممکن
    باشد)، ۰ = فقط آخرین دادهٔ هر نماد، n = آخرین + n روز قبل؛ انتخاب در همین
