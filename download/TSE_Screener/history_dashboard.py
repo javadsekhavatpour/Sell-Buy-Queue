@@ -70,7 +70,7 @@ COMPUTED_DB = ROOT / "data" / "raw" / "history_computed.sqlite"
 # نسخهٔ شِمای بانک محاسباتی — هر افزودنی ستون ← +۱؛ بانک کهنه خودکار
 # بازمحاسبه می‌شود (درخواست واحدسازی فیلدها: «پیش‌فرض‌ها و شروط در همهٔ
 # داشبوردها یکی باشد» ← سابقه هم فیلدهای هم‌نام دیده‌بان را می‌دهد)
-SCHEMA_V = "2"
+SCHEMA_V = "3"   # v3: ستون extra (JSON) — فیلدهای رجیستری هم‌نام دیده‌بان در بانک ذخیره می‌شوند
 # فیلدهای هم‌نام دیده‌بان لایو — از بانک خام TSETMC مستقیم یا مشتق با همان
 # فرمول‌های export_portfoli_data.py؛ کلیدهای تکراریِ مفهوم واحد (مثل
 # total_volume کنار trade_volume) عمداً نگه داشته شده‌اند تا پریست/شرطِ
@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS computed_daily (
     bs_count_ratio REAL, real_buy_pct REAL, reaction_pct REAL, money_flow_pct REAL,
     mf5_pct REAL, mf30_pct REAL, vol5_pct REAL, vol30_pct REAL,
     {parity_cols},
+    extra TEXT,
     computed_at TEXT,
     PRIMARY KEY (symbol, date_jalali)
 ) WITHOUT ROWID
@@ -125,7 +126,7 @@ COMPUTED_COLS = ["symbol", "date_jalali", "date_greg", "pc", "pcp",
                  "buy_power_avg10", "buy_power_avg20", "buy_power_avg30",
                  "bs_count_ratio", "real_buy_pct", "reaction_pct", "money_flow_pct",
                  "mf5_pct", "mf30_pct", "vol5_pct", "vol30_pct",
-                 *PARITY_COLS, "computed_at"]
+                 *PARITY_COLS, "extra", "computed_at"]
 
 
 def _flow(r: dict) -> float | None:
@@ -450,6 +451,13 @@ def load_computed(root: Path = ROOT, symbols: list[str] | None = None) -> dict |
             rows = [dict(r) for r in con.execute(
                 "SELECT * FROM computed_daily WHERE symbol=? ORDER BY date_greg",
                 (name,))]
+            for row in rows:  # فیلدهای ذخیره‌شده در extra → کلیدهای ردیف
+                ex = row.pop("extra", None)
+                if ex:
+                    try:
+                        row.update(json.loads(ex))
+                    except (ValueError, TypeError):
+                        pass
             for row in rows:  # نام بانک (pc/pcp/tvol) → کلید UI
                 for ui, bk in _UI_TO_BANK.items():
                     if bk in row:
@@ -500,6 +508,8 @@ def save_computed(root: Path, data: dict) -> dict:
         for c in base_cols + PARITY_COLS:
             if c not in have:
                 con.execute(f"ALTER TABLE computed_daily ADD COLUMN {c} REAL")
+        if "extra" not in have:
+            con.execute("ALTER TABLE computed_daily ADD COLUMN extra TEXT")
         syms = sorted({s["name"] for s in data.get("symbols", [])})
         cols = ", ".join(COMPUTED_COLS)
         ph = ", ".join("?" for _ in COMPUTED_COLS)
@@ -516,6 +526,17 @@ def save_computed(root: Path, data: dict) -> dict:
                     rec.update({k: r.get(_BANK_TO_UI.get(k, k))
                                 for k in COMPUTED_COLS
                                 if k not in ("computed_at", "symbol")})
+                    # فیلدهای رجیستری هم‌نام دیده‌بان (buyer_power،
+                    # buyer_power_count، real_money_flow، سرانه‌ها و…) — در
+                    # ستون extra (JSON عمومی) ذخیره می‌شوند تا مسیر سریعِ
+                    # «بانک محاسباتی» هم همان ستون‌ها را برگرداند؛ فقط سه نامی
+                    # که با نام بانک (pc/pcp/tvol) ذخیره شده‌اند کنار گذاشته
+                    # می‌شوند — فیلدهای تازهٔ آینده بدون تغییر شِما می‌مانند
+                    rec["extra"] = json.dumps(
+                        {k: v for k, v in r.items()
+                         if k not in ("close_price", "pct_close", "total_volume",
+                                      "date_jalali", "date_greg")},
+                        ensure_ascii=False)
                     con.execute(f"INSERT INTO computed_daily ({cols}) VALUES ({ph})",
                                 [rec[c] for c in COMPUTED_COLS])
                     n += 1

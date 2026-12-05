@@ -128,12 +128,15 @@
             animation:alblink 1s ease-in-out infinite}
   .al-dot{color:#e0a800;font-size:12px;vertical-align:middle;cursor:help}
   .al-past{color:#b8860b;font-size:10px;vertical-align:middle;cursor:help}
-  #al-panel{position:fixed;top:60px;left:12px;width:min(780px,calc(100vw - 24px));
-            max-height:78vh;overflow:auto;background:#fff;border:1.5px solid var(--acc);
-            border-radius:12px;padding:14px 16px;z-index:70;display:none;
-            box-shadow:0 14px 36px rgba(0,0,0,.2)}
-  #al-panel.open{display:block}
-  #al-panel h3{margin:0 0 8px;font-size:15px}
+  /* پنل هشدار = تمام‌صفحه مثل پنل فیلترها (dp-view) — بازخورد کاربر نوبت پنجم */
+  #al-panel{position:fixed;inset:0;z-index:60;background:var(--dp-bg,#eef1f6);
+            display:none;flex-direction:column;overflow:auto;padding:12px 16px}
+  #al-panel.open{display:flex}
+  .al-wrap{max-width:1100px;margin:0 auto;width:100%}
+  .al-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .al-head h3{margin:0;font-size:15px;flex:1}
+  .al-pct{font-size:10px;color:#8a6d00;direction:ltr;display:inline-block;
+          background:#fff3c4;border-radius:3px;padding:0 3px}
   .al-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 8px;
           border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#f8faff}
   .al-row select,.al-row input{border:1px solid var(--line);border-radius:6px;
@@ -193,7 +196,7 @@
   <button class="btn" id="btn-history" title="سابقهٔ نمادها — جمع‌آوری تاریخچهٔ روزانه از TSETMC و داشبورد ورود پول / نسبت‌های ۵ و ۳۰ روزه / واکنش قیمت">📜 سابقهٔ نمادها</button>
   <button class="btn" id="btn-rules" title="داشبورد مدیریت فیلترها — گروه ۱ «مقدار ستون»: فیلد + مقدار یا ٪تغییر نسبت به جلسهٔ قبل + کمتر/بیشتر + آستانه؛ گروه ۲ «مقایسه ۲ ستونی»: (فیلد ± عمل ± عدد) قیاس (فیلد ± عمل ± عدد) با بیشتر/کمتر/مساوی؛ ترکیب همه/هرکدام — روی همهٔ صفحات جدول‌دار در دسترس است">⚡ فیلترها</button>
   <button class="btn" id="btn-nofilter" title="غیرفعال‌کردن همهٔ فیلترهای اعمال‌شده روی جدول — تعریف‌ها دست‌نخورده می‌مانند؛ با کلیک دوباره فعال می‌شوند">🚫 بدون فیلتر</button>
-  <button class="btn" id="btn-alerts" title="هشدارهای روند جاری — فقط روی همین داشبورد کار می‌کند (در سابقهٔ نمادها غیرفعال است). قاعده: ستون + N نمونهٔ رصد + ٪تغییر + جهت + مبنا (میانگین N نمونهٔ قبل‌تر / ابتدای جلسه / جلسهٔ قبل) + تأیید اختیاری؛ سبک: رنگ پس‌زمینه / دایرهٔ زرد / چشمک‌زن؛ لاگ ماندگار + خروجی CSV">🔔 هشدار روند</button>
+  <button class="btn" id="btn-alerts" title="هشدارهای روند جاری — روی همین داشبورد و روی دادهٔ لایو و بازپخش کار می‌کند (در سابقهٔ نمادها غیرفعال است)؛ پنل تمام‌صفحه مثل فیلترها با مجموعه‌های نام‌دار؛ ٪تغییر کنار نشان سلول نوشته می‌شود. قاعده: ستون + N نمونهٔ رصد + ٪تغییر + جهت + مبنا (میانگین N نمونهٔ قبل‌تر / ابتدای جلسه / جلسهٔ قبل) + تأیید اختیاری؛ سبک: رنگ پس‌زمینه / دایرهٔ زرد / چشمک‌زن؛ لاگ ماندگار + خروجی CSV">🔔 هشدار روند</button>
   <button class="btn" id="btn-export" title="گزارش اکسل جدول لایو — ستون‌های نمایان + همهٔ ستون‌های بلااستفادهٔ بانک خام؛ سطر ۲: نام فیلد بانک">⬇ گزارش اکسل</button>
   <input id="rp-date" list="rp-dates" placeholder="۱۴۰۵/۰۸/۳۰" autocomplete="off"
          title="تاریخ شمسی برای بازپخش — خالی = آخرین جلسه (امروز)"
@@ -321,7 +324,12 @@
   نابرقرار→برقرار) و در ماندگاری هر ۳۰ دقیقه دوباره ثبت می‌شود. سبک‌ها: رنگ
   پس‌زمینهٔ سلول، دایرهٔ زرد ●، چشمک‌زن؛ سلول‌هایی که امروز سابقهٔ هشدار دارند
   نقطهٔ کوچک ◦ می‌گیرند. لاگ هشدارها در مرورگر ذخیره می‌شود (۴۰۰ رکورد آخر) و
-  با «📥 خروجی CSV» برای گزارش‌گیری بعدی قابل برداشت است.</p>
+  با «📥 خروجی CSV» برای گزارش‌گیری بعدی قابل برداشت است. مجموعه‌های هشدار هم
+  مثل پریست فیلترها با نام ذخیره می‌شوند (💾 ذخیره / 📥 جایگزینی / ➕ افزودن /
+  ✏️ به‌روزرسانی / 🗑 حذف). هشدارها روی بازپخش شبیه‌سازی هم کار می‌کنند — هر
+  فریم یک نمونه است، ٪تغییر کنار نشانِ سلول نوشته می‌شود و لاگِ بازپخش با ساعت
+  فریم و نشانِ «بازپخش» ثبت می‌شود (فریم‌های عقب‌گرد دوباره لاگ نمی‌شوند تا
+  لاگ شلوغ نشود).</p>
   <p><b>روند «خنثی» و چشمک‌زن:</b> برچسب روند از رگرسیون سری بازه‌ای با
   بهنجارش میانه می‌آید؛ اگر سری حول صفر نوسان کند رگرسیون «خنثی» می‌دهد حتی
   وقتی پول تجمعی جلسه منفی است — برای همین برچسبِ روندِ کل جلسه با علامتِ
@@ -1153,7 +1161,7 @@ function alertSaveBuf(date){
   try{ sessionStorage.setItem("pf_alert_buf_v1_" + date, JSON.stringify(alBuf));
        sessionStorage.setItem("pf_alert_state_v1_" + date, JSON.stringify(alState)); }catch(e){}
 }
-function alertSample(rows, date){
+function alertSample(rows, date, force){
   const watch = alRules.filter(r => r.on !== false).map(r => r.en);
   if (!watch.length) return;
   if (alBufDate !== date){          // روز تازه → بافر و وضعیت صفر
@@ -1166,7 +1174,7 @@ function alertSample(rows, date){
     if (!r.symbol) continue;
     const arr = alBuf[r.symbol] || (alBuf[r.symbol] = []);
     const last = arr[arr.length - 1];
-    if (last && now - last.t < 20000){       // رفرشِ پشت‌سرهم = همان نمونه، فقط به‌روزرسانی
+    if (!force && last && now - last.t < 20000){  // رفرشِ پشت‌سرهم = همان نمونه، فقط به‌روزرسانی (بازپخش force = هر فریم یک نمونهٔ مستقل)
       for (const en of watch){ const n = Number(r[en]); if (isFinite(n)) last.v[en] = n; }
       continue;
     }
@@ -1184,7 +1192,7 @@ function alLastTs(sym, id, date){
 }
 const alPass = (pct, dir, p) =>
   dir === "up" ? pct >= p : dir === "down" ? pct <= -p : Math.abs(pct) >= p;
-function alertEval(rows, date){
+function alertEval(rows, date, opts = {}){   // opts: {hms, replay, nolog} — بازپخش ساعت فریم می‌دهد
   const act = alRules.filter(r => r.on !== false);
   const today = String(date || "?");
   const now = Date.now();
@@ -1194,7 +1202,7 @@ function alertEval(rows, date){
     const arr = alBuf[r.symbol];
     if (!arr || !arr.length) continue;
     const hv = r.hist_vals || {};
-    const hitEn = [];
+    const hitInfo = new Map();   // ستون → {pct, style} — سلول ٪تغییر را هم نشان می‌دهد
     for (const ru of act){
       const vals = [];
       for (const s of arr){ const n = Number(s.v[ru.en]); if (isFinite(n)) vals.push(n); }
@@ -1231,10 +1239,11 @@ function alertEval(rows, date){
       const was = !!(st[ru.id] && st[ru.id].hit);
       st[ru.id] = {hit: ok};
       if (ok){
-        hitEn.push(ru.en);
-        if (!was || now - alLastTs(r.symbol, ru.id, today) > AL_RELOG_MS){
+        hitInfo.set(ru.en, {pct: Math.round(pct * 10) / 10, style: ru.style});
+        if (!opts.nolog && (!was || now - alLastTs(r.symbol, ru.id, today) > AL_RELOG_MS)){
           alLog.push({id: ru.id, date: today, ts: now,
-                      hms: new Date().toTimeString().slice(0, 8),
+                      hms: opts.hms || new Date().toTimeString().slice(0, 8),
+                      replay: !!opts.replay,
                       sym: r.symbol, en: ru.en,
                       fa: EN2FA[ru.en] || ru.en, desc: alText(ru),
                       val: Number(recAvg.toPrecision(6)),
@@ -1245,7 +1254,7 @@ function alertEval(rows, date){
         }
       }
     }
-    if (hitEn.length) nowMap.set(r.symbol, new Set(hitEn));
+    if (hitInfo.size) nowMap.set(r.symbol, hitInfo);
   }
   ALERT_NOW = nowMap;
   const pastMap = new Map();
@@ -1257,11 +1266,39 @@ function alertEval(rows, date){
   ALERT_PAST = pastMap;
   updateAlertCount();
 }
+/* تاریخ جاری موتور — در بازپخش، مال روزِ بازپخش است */
+const alCurDate = () => replay ? (replay.date || "?") : ((dataInfo && dataInfo.date) || "?");
+/* بازپخش — هر فریم = یک نمونه؛ عقب‌گرد بافر را از نو می‌سازد ولی فریم‌های
+   دیده‌شده (تا بالاترین فریمِ ارزیابی‌شده) دوباره لاگ نمی‌شوند */
+let alReplayFed = -1, alReplayMax = -1;
+function alertReplayStart(date){
+  alBufDate = String(date || "?"); alBuf = {}; alState = {};
+  alReplayFed = -1; alReplayMax = -1;
+  alertSaveBuf(alBufDate);
+}
+function _alFeedFrame(i, date){
+  const f = replay.frames[i];
+  if (!f) return;
+  const first = i > alReplayMax;
+  if (first) alReplayMax = i;
+  alertSample(f.rows, date, true);   // هر فریم = یک نمونهٔ مستقل
+  alertEval(f.rows, date, first ? {hms: f.t, replay: true} : {nolog: true});
+  alReplayFed = i;
+}
+function alertReplayFrame(k){
+  if (!replay) return;
+  const date = replay.date || "?";
+  if (alBufDate !== date) alertReplayStart(date);
+  else if (k <= alReplayFed){        // عقب‌گرد — از نو، بدون لاگ دوباره
+    alBuf = {}; alState = {}; alReplayFed = -1;
+    alertSaveBuf(date);
+  }
+  for (let i = alReplayFed + 1; i <= k; i++) _alFeedFrame(i, date);
+}
 function updateAlertCount(){
   const el = document.getElementById("al-count");
   if (!el) return;
-  const today = (dataInfo && dataInfo.date) || "?";
-  el.textContent = alLog.filter(a => a.date === today).length.toLocaleString("fa-IR");
+  el.textContent = alLog.filter(a => a.date === alCurDate()).length.toLocaleString("fa-IR");
 }
 /* پوشش سلول‌ها با نشان‌های هشدار روند — فقط سطر لایو؛ سطرهای جلسهٔ مبنا خاموش */
 function cellHTML(en, raw, row, isHist){
@@ -1269,11 +1306,14 @@ function cellHTML(en, raw, row, isHist){
   if (!isHist && row && row.symbol){
     const nowSet = ALERT_NOW.get(row.symbol);
     if (nowSet && nowSet.has(en)){
+      const info = nowSet.get(en) || {};
       const ru = alRules.find(x => x.on !== false && x.en === en);
       const tip = ru ? alText(ru) : "هشدار روند فعال";
-      if (ru && ru.style === "bg") html = `<span class="al-bg" title="هشدار روند فعال — ${tip}">${html}</span>`;
-      else if (ru && ru.style === "blink") html = `<span class="al-blink" title="هشدار روند فعال — ${tip}">${html}</span>`;
-      else html += ` <span class="al-dot" title="هشدار روند فعال — ${tip}">●</span>`;
+      const pv = (info.pct == null) ? "" : `${info.pct > 0 ? "+" : ""}${info.pct.toFixed(1)}%`;
+      const pctTxt = pv ? `<span class="al-pct" title="٪تغییر نسبت به مبنا — ${tip}">${pv}</span>` : "";
+      if (info.style === "bg") html = `<span class="al-bg" title="هشدار روند فعال — ${tip}">${html}</span>` + pctTxt;
+      else if (info.style === "blink") html = `<span class="al-blink" title="هشدار روند فعال — ${tip}">${html}</span>` + pctTxt;
+      else html += ` <span class="al-dot" title="هشدار روند فعال — ${tip}">●</span>` + pctTxt;
     } else {
       const pastSet = ALERT_PAST.get(row.symbol);
       if (pastSet && pastSet.has(en))
@@ -1320,8 +1360,8 @@ function renderAlertRules(){
         else if (k === "en") ru.en = el.value;
         else ru[k] = Number(el.value);
         save(AL_LS_RULES, alRules);
-        alertSample(currentRows(), (dataInfo && dataInfo.date) || "?");   // فیلد تازه → نمونه‌گیری
-        alertEval(currentRows(), (dataInfo && dataInfo.date) || "?");
+        alertSample(currentRows(), alCurDate());   // فیلد تازه → نمونه‌گیری
+        alertEval(currentRows(), alCurDate());
         renderAll(); renderAlertLog();
       });
     });
@@ -1353,23 +1393,97 @@ function alertCSV(){
   a.download = "trend_alerts_" + String((dataInfo && dataInfo.date) || "log").replace(/\//g, "-") + ".csv";
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 500);
 }
+/* مجموعه‌های هشدار با نام — مثل پریست فیلترها (بازخورد کاربر ۱۴۰۵-۰۹-۰۹ نوبت پنجم).
+   ذخیره در localStorage (pf_alert_presets_v1) — پنل فقط همین داشبورد است */
+const AL_LS_PRESETS = "pf_alert_presets_v1";
+let alPresets = load(AL_LS_PRESETS) || [];
+const alDeepRules = rs => JSON.parse(JSON.stringify(rs));
+const alToast = m => { try{ DashPanels.toast(m); }catch(e){} };
+function renderAlertPresets(){
+  const sel = document.getElementById("al-preset-sel");
+  if (!sel) return;
+  sel.innerHTML = alPresets.map(p =>
+    `<option value="${p.title}">${p.title} — ${p.rules.length.toLocaleString("fa-IR")} قاعده</option>`).join("");
+}
+function alertPresetApply(newRules, msg){
+  alRules = newRules; save(AL_LS_RULES, alRules);
+  renderAlertRules();
+  alertSample(currentRows(), alCurDate()); alertEval(currentRows(), alCurDate());
+  renderAll(); renderAlertLog();
+  alToast(msg);
+}
+function wireAlertPresets(){
+  const titleEl = document.getElementById("al-preset-title");
+  const sel = document.getElementById("al-preset-sel");
+  const cur = () => alPresets.find(x => x.title === sel.value);
+  document.getElementById("al-preset-save").addEventListener("click", () => {
+    const t = (titleEl.value || "").trim();
+    if (!t){ alToast("عنوان مجموعهٔ هشدار را وارد کنید"); return; }
+    const ex = alPresets.find(p => p.title === t);
+    if (ex){ ex.rules = alDeepRules(alRules); alToast(`مجموعهٔ «${t}» با قواعد فعلی به‌روزرسانی شد`); }
+    else { alPresets.push({title: t, rules: alDeepRules(alRules), ts: Date.now()}); alToast(`مجموعهٔ «${t}» ذخیره شد`); }
+    save(AL_LS_PRESETS, alPresets); renderAlertPresets(); sel.value = t;
+  });
+  document.getElementById("al-preset-load").addEventListener("click", () => {
+    const p = cur(); if (!p) return;
+    alertPresetApply(alDeepRules(p.rules), `مجموعهٔ «${p.title}» جایگزین قواعد فعلی شد`);
+  });
+  document.getElementById("al-preset-add").addEventListener("click", () => {
+    const p = cur(); if (!p) return;
+    const add = alDeepRules(p.rules).map(r => ({...r, id: "al-" + Date.now() + "-" + Math.floor(Math.random() * 1e6)}));
+    alertPresetApply(alRules.concat(add), `قواعد «${p.title}» به قواعد فعلی اضافه شد`);
+  });
+  document.getElementById("al-preset-upd").addEventListener("click", () => {
+    const p = cur(); if (!p) return;
+    p.rules = alDeepRules(alRules); save(AL_LS_PRESETS, alPresets);
+    alToast(`مجموعهٔ «${p.title}» با قواعد فعلی به‌روزرسانی شد`);
+  });
+  const delBtn = document.getElementById("al-preset-del");
+  delBtn.addEventListener("click", () => {
+    if (delBtn.dataset.arm !== "1"){   // بدون دیالوگ مرورگر — دوکلیک
+      delBtn.dataset.arm = "1"; delBtn.textContent = "مطمئن؟ کلیک دوباره";
+      setTimeout(() => { delBtn.dataset.arm = ""; delBtn.textContent = "🗑 حذف"; }, 4000);
+      return;
+    }
+    delBtn.dataset.arm = ""; delBtn.textContent = "🗑 حذف";
+    const p = cur(); if (!p) return;
+    alPresets = alPresets.filter(x => x !== p); save(AL_LS_PRESETS, alPresets);
+    renderAlertPresets(); alToast(`مجموعهٔ «${p.title}» حذف شد`);
+  });
+}
 function buildAlertPanel(){
   if (document.getElementById("al-panel")) return;
   const p = document.createElement("div");
   p.id = "al-panel";
   p.innerHTML =
-    `<h3>🔔 هشدارهای روند جاری <span style="font-weight:400;font-size:12px;color:var(--mut)">— فقط همین داشبورد (دیده‌بان لایو)؛ هر تازه‌سازی جدول = یک نمونه (~۳۰ ثانیه)</span></h3>` +
+    `<div class="al-wrap">` +
+    `<div class="al-head"><h3>🔔 هشدارهای روند جاری <span style="font-weight:400;font-size:12px;color:var(--mut)">— روی دادهٔ لایو و بازپخش؛ هر تازه‌سازی/فریم = یک نمونه (~۳۰ ثانیه)</span></h3>` +
+    `<button class="dp-btn" id="al-close" title="بستن پنل هشدارها">✕ بستن</button></div>` +
+    `<div class="al-row" style="background:#eef3ff">` +
+    `<span class="dp-tag">مجموعهٔ هشدار با نام</span>` +
+    `<input type="text" id="al-preset-title" placeholder="عنوان مجموعهٔ هشدار (مثلاً: هشدارهای پول قوی)" title="قواعد هشدار فعلیِ این جدول با این عنوان ذخیره می‌شود؛ بعداً با 📥 جایگزینی یا ➕ افزودن قابل اعمال است — در مرورگر ذخیره می‌شود">` +
+    `<button class="dp-btn primary" id="al-preset-save" title="همهٔ قواعد هشدار فعلی با این عنوان ذخیره می‌شود؛ اگر عنوان تکراری باشد همان مجموعه به‌روزرسانی می‌شود">💾 ذخیرهٔ هشدارهای فعلی</button>` +
+    `<select id="al-preset-sel" title="مجموعه‌های ذخیره‌شدهٔ هشدار"></select>` +
+    `<button class="dp-btn" id="al-preset-load" title="قواعد هشدار فعلی با این مجموعه جایگزین می‌شود (قواعد قبلی حذف می‌شوند)">📥 جایگزینی</button>` +
+    `<button class="dp-btn" id="al-preset-add" title="قواعد این مجموعه به قواعد فعلی اضافه می‌شوند — قواعد فعلی می‌مانند">➕ افزودن</button>` +
+    `<button class="dp-btn" id="al-preset-upd" title="همین مجموعهٔ ذخیره‌شده با قواعد فعلی به‌روزرسانی می‌شود">✏️ به‌روزرسانی</button>` +
+    `<button class="dp-btn" id="al-preset-del" title="حذف این مجموعهٔ هشدار — با دوکلیک (بدون دیالوگ مرورگر)">🗑 حذف</button>` +
+    `</div>` +
     `<div id="al-rules"></div>` +
     `<button class="dp-btn" id="al-add">➕ افزودن هشدار</button>` +
-    `<div class="al-hint">قاعده: <b>میانگین پنجرهٔ N نمونهٔ اخیر</b> در برابر مبنا — «میانگین N نمونهٔ قبل‌تر» (نیازمند 2N نمونه)، «ابتدای جلسه» (اولین نمونهٔ امروز)، «جلسهٔ قبل» (سطر دوم ستون). ٪تغییر = (میانگین پنجره − مبنا) ÷ |مبنا| × ۱۰۰؛ «تأیید» یعنی میانگین cN نمونهٔ قبل از پنجره هم نسبت به همان مبنا همان‌جهت و با همان آستانه تغییر کرده باشد. صدور لبه‌ای است (گذار نابرقرار→برقرار) و در ماندگاری هر ۳۰ دقیقه دوباره ثبت می‌شود. سبک‌ها: رنگ پس‌زمینهٔ سلول، دایرهٔ زرد ●، چشمک‌زن. سلول‌های با سابقهٔ هشدارِ امروز نقطهٔ کوچک ◦ دارند.</div>` +
+    `<div class="al-hint">قاعده: <b>میانگین پنجرهٔ N نمونهٔ اخیر</b> در برابر مبنا — «میانگین N نمونهٔ قبل‌تر» (نیازمند 2N نمونه)، «ابتدای جلسه» (اولین نمونهٔ امروز)، «جلسهٔ قبل» (سطر دوم ستون). ٪تغییر = (میانگین پنجره − مبنا) ÷ |مبنا| × ۱۰۰؛ «تأیید» یعنی میانگین cN نمونهٔ قبل از پنجره هم نسبت به همان مبنا همان‌جهت و با همان آستانه تغییر کرده باشد. صدور لبه‌ای است (گذار نابرقرار→برقرار) و در ماندگاری هر ۳۰ دقیقه دوباره ثبت می‌شود. سبک‌ها: رنگ پس‌زمینهٔ سلول، دایرهٔ زرد ●، چشمک‌زن — کنار نشان، ٪تغییر نسبت به مبنا نوشته می‌شود. سلول‌های با سابقهٔ هشدارِ امروز نقطهٔ کوچک ◦ دارند.</div>` +
     `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">` +
     `<b>لاگ هشدارها</b> <span>امروز: <b id="al-log-count">۰</b></span>` +
     `<button class="dp-btn" id="al-csv" title="خروجی CSV کل لاگ (با BOM برای اکسل فارسی)">📥 خروجی CSV</button>` +
     `<button class="dp-btn" id="al-clear" title="پاک‌کردن کامل لاگ (بازیابی‌ناپذیر)">🗑 پاک‌کردن لاگ</button></div>` +
     `<div class="al-log"><table><thead><tr><th>تاریخ</th><th>ساعت</th><th>نماد</th><th>ستون</th><th>قاعده</th><th>میانگین پنجره</th><th>مبنا</th><th>٪تغییر</th></tr></thead>` +
-    `<tbody id="al-log-body"></tbody></table></div>`;
+    `<tbody id="al-log-body"></tbody></table></div>` +
+    `</div>`;
   document.body.appendChild(p);
   document.getElementById("al-add").addEventListener("click", addAlertRule);
+  document.getElementById("al-close").addEventListener("click", () => p.classList.remove("open"));
+  wireAlertPresets();
+  renderAlertPresets();
   document.getElementById("al-csv").addEventListener("click", alertCSV);
   /* بدون دیالوگ مرورگر — پاک‌کردن با دوکلیک: کلیک اول دکمه را «مطمئن؟» می‌کند
      و کلیک دوم تا ۴ ثانیه پاک می‌کند (سیاست «صفر دیالوگ» پروژه) */
@@ -1419,6 +1533,7 @@ function showReplayBar(on){ document.getElementById("replaybar").hidden = !on; }
 function applyFrame(k){
   const f = replay.frames[k];
   dataRows = {}; f.rows.forEach(r => dataRows[r.symbol] = r);
+  alertReplayFrame(k);   // هشدارهای روند روی فریم بازپخش — قبل از رندر سلول‌ها
   dataInfo = null;
   replay.idx = k;
   document.getElementById("rp-slider").value = k;
@@ -1445,6 +1560,7 @@ function enterReplay(payload){
                       ? `تک‌نماد: ${replayMode.symbol}` : "جدول کامل")
                    + ` — ${payload.frames.length} فریم`;
   showReplayBar(true);
+  alertReplayStart(payload.date);   // بافر هشدار = مال روزِ بازپخش
   applyFrame(0);
 }
 function exitReplay(){
