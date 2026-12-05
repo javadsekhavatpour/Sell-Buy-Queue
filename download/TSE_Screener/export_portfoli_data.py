@@ -472,8 +472,8 @@ _DAILY_STATS_CACHE: dict = {}
 def _daily_stats(db_path: Path, today: str | None, symbol: str | None = None,
                  days_back: int = 1) -> dict:
     """کش دور _daily_stats_impl — نتایج میانگین‌های چندروزه per (نماد، تاریخ) ثابت‌اند؛
-    days_back («n روز قبل» دیده‌بان — روزِ مبنا = چندمین جلسهٔ قبل از امروز)
-    هم بخشی از کلید کش است چون خروجی basis را عوض می‌کند."""
+    days_back («n روز قبل» دیده‌بان — تعداد سطرهای جلسهٔ قبل) هم بخشی از
+    کلید کش است چون خروجی basis را عوض می‌کند."""
     if symbol is None:
         symbol = db_path.stem.removeprefix("raw_")
     hdb = db_path.parent / "history.sqlite"
@@ -507,10 +507,9 @@ def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = Non
     """
     if symbol is None:
         symbol = db_path.stem.removeprefix("raw_")
-    # روزِ مبنا («n روز قبل» دیده‌بان — درخواست کاربر ۱۴۰۵-۰۹-۰۹): ۱ = جلسهٔ قبل،
-    # ۲ = دو جلسه قبل و…؛ میانگین‌ها همچنان تا امروز محاسبه می‌شوند (مبنای
-    # نسبت‌های ٪ سطر لایو) و فقط روزِ مبنا/مقادیر جلسهٔ قبل جابه‌جا می‌شود
-    bi = max(0, min(int(days_back or 1), 400)) - 1
+    # «n روز قبل» (بازخورد کاربر ۱۴۰۵-۰۹-۰۹): N = تعداد سطرهای جلسهٔ قبل —
+    # سری جلسه‌های ۱ تا N پیش از امروز، مثل «n روز قبل» داشبورد سابقه؛
+    # میانگین‌ها همچنان تا امروز محاسبه می‌شوند (مبنای نسبت‌های ٪ سطر لایو)
     rows = None
     hdb = db_path.parent / "history.sqlite"
     if hdb != db_path and hdb.exists():
@@ -593,13 +592,22 @@ def _daily_stats_impl(db_path: Path, today: str | None, symbol: str | None = Non
         "buy_power_avg10": _pow_w(10),
         "buy_power_avg20": _pow_w(20),
         "buy_power_avg30": _pow_w(30),
-        # روزِ مبنا = «days_back»مین جلسهٔ قبل از سطر لایو (کنترل «n روز قبل»
-        # دیده‌بان لایو) — برای برچسب سطر دوم («جلسهٔ قبل — تا …»)
-        "basis_date": rows[bi]["date_jalali"] if len(rows) > bi else None,
-        # مقادیر جلسهٔ مبنا برای سطر دوم داشبورد لایو (گروه «جلسهٔ قبل»)
-        "basis_vals": (_basis_vals(rows[bi], db_path,
-                                   rows[bi + 1] if len(rows) > bi + 1 else None)
-                       if len(rows) > bi else None),
+        # «جلسهٔ قبل» = اولین جلسهٔ قبل از امروز (عضو اول سری پایین) — Δ فلش‌ها
+        # و فیلدهای hist_* شروط همین را می‌خوانند؛ کنترل «n روز قبل» دیگر مبنا
+        # را جابه‌جا نمی‌کند، «تعداد سطرها» را تعیین می‌کند
+        "basis_date": rows[0]["date_jalali"] if rows else None,
+        "basis_vals": (_basis_vals(rows[0], db_path,
+                                   rows[1] if len(rows) > 1 else None)
+                       if rows else None),
+        # سری N جلسهٔ قبل برای «n روز قبل» دیده‌بان لایو (بازخورد کاربر
+        # ۱۴۰۵-۰۹-۰۹: N سطر مثل داشبورد سابقه) — هر عضو {d: تاریخ، v: مقادیر
+        # همان جلسه}؛ فقط وقتی N > 1 تا N=۱ payload اضافه‌بار نگیرد
+        "basis_series": [
+            {"d": rows[i]["date_jalali"],
+             "v": _basis_vals(rows[i], db_path,
+                              rows[i + 1] if len(rows) > i + 1 else None)}
+            for i in range(min(int(days_back or 1), len(rows)))
+        ] if (days_back or 1) > 1 else [],
         "days": len(rows),
     }
 
@@ -1107,10 +1115,13 @@ def _compute_row(row: dict, name: str, s: dict, root: Path, raw_db: Path, r,
     # شاخص‌های چندروزه — فرمول‌های فایل dashboard.xlsx، شیت dashboard
     ds = _daily_stats(raw_db, str(g("date_jalali") or "") or None, name,
                       days_back=days_back)
-    # تاریخ مبنا برای سطر دوم داشبورد لایو («جلسهٔ قبل — تا …»)
+    # تاریخ و مقادیر «جلسهٔ قبل» (اولین جلسهٔ قبل از امروز) — Δ فلش‌های
+    # مقایسهٔ امروز/دیروز و فیلدهای hist_* شروط همین را می‌خوانند
     row["hist_basis_date"] = ds.get("basis_date")
-    # مقادیر جلسهٔ قبلِ فیلدهای مقایسه‌ای (قیمت پایانی، ورود پول، …) برای سطر دوم
     row["hist_vals"] = ds.get("basis_vals")
+    # سری جلسه‌های قبل برای «n روز قبل» (N سطر) — فقط وقتی N > 1 تا payload
+    # سبک بماند؛ N = ۱ همان hist_vals است و صفحه از همان سطر می‌سازد
+    row["hist_series"] = ds.get("basis_series") if (days_back or 1) > 1 else None
     if tval:
         row["money_flow_ratio_pct"] = round(flow / tval * 100, 2)
     if (rbv or rsv) and px:

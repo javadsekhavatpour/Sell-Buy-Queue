@@ -402,8 +402,12 @@ function render(){
     html += show.map(r => {
       const hits = DashPanels.rulesActive() ? DashPanels.ruleHits(r) : [];
       const hitCls = DashPanels.rowHit(r, hits) ? ' class="dp-hit"' : "";
-      const symHit = hits.length
-        ? ` <span class="dp-badge" title="${hits.map(x => x.desc).join(" | ")}">⚡${hits.length > 1 ? fa(hits.length) : ""}</span>`
+      // نشان ⚡ کنار نام نماد فقط برای شرط‌های بی‌ستون (ستون فیلدشان در جدول
+      // باز نیست — بازخورد کاربر ۱۴۰۵-۰۹-۰۹)؛ شرط‌های ستون‌دار روی سلول
+      // همان فیلد نشان می‌گیرند
+      const hidHits = hits.filter(x => !visible.includes(x.en));
+      const symHit = hidHits.length
+        ? ` <span class="dp-badge" title="${hidHits.map(x => x.desc).join(" | ")}">⚡${hidHits.length > 1 ? fa(hidHits.length) : ""}</span>`
         : "";
       return `<tr${hitCls}><td class="dt">${r.date_jalali}</td><td class="sym">${s.name}${symHit}</td>` +
         visible.map(c => {

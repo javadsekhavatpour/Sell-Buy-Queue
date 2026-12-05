@@ -117,14 +117,14 @@
      فیلد (خواست کاربر: «فلش‌ها در سطر جاری، نه سطر جلسهٔ قبل») */
   .cmp{font-size:9.5px;opacity:.9;white-space:nowrap}
   /* سایز فلش (درخواست کاربر): سایز ۱ = بدون تغییرِ جهت نسبت به جلسهٔ قبل؛
-     سایز ۲ (درشت، .x3) = تغییر در مقایسه با جلسهٔ قبل (عبور/تعمیق/وارونگی) */
-  .cmp .x3{font-size:28.5px;line-height:1;vertical-align:middle}
+     سایز ۲ (درشت، .s2) = تغییر در مقایسه با جلسهٔ قبل (عبور/تعمیق/وارونگی) */
+  .cmp .s2{font-size:28.5px;line-height:1;vertical-align:middle}
   /* فلش زرد «تغییر وضعیت» (درخواست کاربر): اگر جهتِ مقایسه در طول جلسه عوض شد
      (مثلاً حجم از زیرِ دیروز گذشت) یا علامتِ مقدار امروز با دیروز برعکس شد
      (ورود پول دیروز منفی، امروز مثبت) — پس‌زمینهٔ زرد، متمایز از سبز/قرمز همیشگی */
   .cmp.flp{background:#ffe066;color:#6b4e00;font-weight:700;opacity:1;
            border-radius:3px;padding:0 3px;box-shadow:0 0 0 1px #d9b300}
-  .cmp.flp .x3{color:#6b4e00}
+  .cmp.flp .s2{color:#6b4e00}
   /* ریبون زرد چشمک‌زن (درخواست کاربر #۶): مومنتوم پنجرهٔ N مخالف علامتِ پول
      تجمعی — پول مثبت ولی پنجره در حال کم‌شدن، یا پول منفی با مومنتوم مثبت */
   @keyframes cmpblink{0%,100%{opacity:1}50%{opacity:.2}}
@@ -185,7 +185,7 @@
     <input id="w-in" type="number" min="10" max="30" step="1"
            style="width:42px;border:none;background:transparent;font:inherit;text-align:center;padding:0">
   </label>
-  <label class="btn" title="سطر دوم «جلسهٔ قبل» جدول — ۰ = بدون سطر (دیفالت)؛ ۱ = مقادیر جلسهٔ قبل زیر ستون‌ها؛ ۲ = دو جلسه قبل و… (درخواست کاربر ۱۴۰۵-۰۹-۰۹)">n روز قبل:
+  <label class="btn" title="سطرهای «جلسهٔ قبل» جدول — ۰ = بدون سطر (دیفالت)؛ N = N جلسهٔ قبل به‌صورت N سطر، مثل «n روز قبل» داشبورد سابقه (بازخورد کاربر ۱۴۰۵-۰۹-۰۹)">n روز قبل:
     <input id="ndays" type="number" min="0" max="30" step="1"
            style="width:42px;border:none;background:transparent;font:inherit;text-align:center;padding:0">
   </label>
@@ -412,10 +412,11 @@ const HIST_AFTER = {
   hist_buyer_seller_count_ratio:"buyer_seller_count_ratio",
 };
 let visible = (load(LS.cols) || DEFAULT_VISIBLE.slice());
-// سطر دوم «جلسهٔ قبل» با کنترل «n روز قبل» نوار ابزار روشن/خاموش می‌شود —
-// دیفالت ۰ = بدون سطر؛ ۱+ = سطر اضافه می‌شود و روزِ مبنا = n‌مین جلسهٔ قبل
-// از امروز است (days_back سرور). تیکِ فیلدهای جلسهٔ قبل فقط «کدام ستون‌ها»
-// مقدار مبنا بگیرند را تعیین می‌کند؛ خودِ سطر دیگر به تیک وابسته نیست.
+// سطرهای «جلسهٔ قبل» با کنترل «n روز قبل» نوار ابزار روشن/خاموش می‌شوند —
+// دیفالت ۰ = بدون سطر؛ N = N سطر (جلسه‌های ۱ تا N قبل از امروز)، مثل
+// «n روز قبل» داشبورد سابقه (بازخورد کاربر ۱۴۰۵-۰۹-۰۹). تیکِ فیلدهای
+// جلسهٔ قبل فقط «کدام ستون‌ها» مقدار مبنا بگیرند را تعیین می‌کند؛ خودِ
+// سطرها به تیک وابسته نیستند.
 const histActive = () => getNDays() > 0;
 // مرتب‌سازی موقعیتی فیلدهای گروه — انتخاب‌های نسخه‌های قدیمی که همه یک‌جا در
 // انتهای جدول بودند، به جای مرتبطِ هر فیلد منتقل می‌شود (انتخاب عوض نمی‌شود)
@@ -527,7 +528,7 @@ function histCmpBadge(en, r, hv){
                            : ((imp < 0) ? 2 : 1);         // ضعیف‌تر و بدتر از دیروز = ۲
     const flp = _flipped(r.symbol, "b:per_capita_buy_real");
     return ` <span class="cmp ${dir > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="سرانهٔ خرید − سرانهٔ فروش (+ = خریدار غالب — درخواست #۳)؛ سایز ۲ = این وضعیت نسبت به دیروز هم تغییر کرده؛ سایز ۱ = غلبهٔ بدون بهبود نسبت به دیروز؛ زرد = تغییر غلبه در طول جلسه">` +
-           `<span class="${size === 2 ? "x3" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${dom >= 0 ? "+" : ""}${fmtCompact(dom)}</span>`;
+           `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${dom >= 0 ? "+" : ""}${fmtCompact(dom)}</span>`;
   }
   const d = cur - prev;
   // #۲ — قیمت پایانی: جهتِ امروز نسبت به پایانی دیروز؛ سایز ۲ اگر خلاف جهتِ
@@ -539,7 +540,7 @@ function histCmpBadge(en, r, hv){
     const size = (isFinite(ydir) && ydir && dir !== ydir) ? 2 : 1;
     const flp = _flipped(r.symbol, "h:" + en);
     return ` <span class="cmp ${d > 0 ? "pos" : "neg"}${flp ? " flp" : ""}" title="پایانی امروز در برابر پایانی دیروز؛ سایز ۲ = خلاف جهتِ جلسهٔ قبل (درخواست #۲)؛ سایز ۱ = هم‌جهت؛ زرد = تغییر جهت در طول جلسه">` +
-           `<span class="${size === 2 ? "x3" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${(d / Math.abs(prev) * 100).toFixed(1)}٪</span>`;
+           `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${(d / Math.abs(prev) * 100).toFixed(1)}٪</span>`;
   }
   let dir, size, txt;
   if (cfg.signed){
@@ -565,7 +566,7 @@ function histCmpBadge(en, r, hv){
   const rev = (cur > 0 && prev < 0) || (cur < 0 && prev > 0);
   const flp = rev || _flipped(r.symbol, "h:" + en);
   return ` <span class="cmp ${good ? "pos" : "neg"}${flp ? " flp" : ""}" title="مقایسهٔ «از ابتدای جلسهٔ امروز» با «کل جلسهٔ قبل»؛ فلش هم‌جهت با علامتِ مقدار (درخواست #۴)؛ سایز ۲ = تغییر نسبت به جلسهٔ قبل، سایز ۱ = بدون تغییرِ جهت؛ زرد = تغییر در طول جلسه/وارونگی">` +
-         `<span class="${size === 2 ? "x3" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${txt}</span>`;
+         `<span class="${size === 2 ? "s2" : ""}">${dir > 0 ? "▲" : "▼"}</span> ${d >= 0 ? "+" : ""}${txt}</span>`;
 }
 
 /* فلش «عبور از میانگین» در سلول «—» سطر جاریِ ستون‌های میانگین (خواست کاربر):
@@ -814,11 +815,18 @@ function sortedRows(rows){
 function renderBody(){
   const rows = sortedRows(currentRows());
   const tb = document.getElementById("tbody");
+  // کلید ستون‌های نمایان — برای تشخیص شرط‌های «بی‌ستون» (نشان ⚡ در سلول نماد)
+  const colKeys = new Set(colPlan().map(c => c.key));
   tb.innerHTML = rows.map((r, i) => {
     // هایلایت کل سطر هنگام واژگونی روند (نزولی = نارنجی، صعودی = سبز)
     const dvk = r.trend_divergence_kind;
     // شروط فعال کاربر (دو گروه: مقدار ستون / مقایسه ۲ ستونی) — نشان ⚡ روی سلول فیلد + ته‌رنگ سطر
     const rHits = DashPanels.rulesActive() ? DashPanels.ruleHits(r) : [];
+    // شرط‌های بی‌ستون — فیلدشان در جدول باز نیست (نسخهٔ جلسهٔ قبلِ تیک‌خورده
+    // زیر ستون فیلد اصلی می‌نشیند و «ستون‌دار» حساب می‌شود)؛ این‌ها کنار
+    // نمادِ همان سطر نشان می‌گیرند، نه کنار همهٔ نمادها (بازخورد کاربر)
+    const hidHits = rHits.filter(h => !colKeys.has(h.en) &&
+        !(HIST_BASE[h.en] && colKeys.has(HIST_BASE[h.en])));
     /* راه‌راه با کلاس صریح (نه nth-child) تا درج سطر دوم، رنگ سطرهای بعدی را
        نیندازد؛ سطر دوم «جلسهٔ قبل» همین کلاس‌ها را می‌گیرد → دو سطر هم‌رنگ‌اند */
     const cls = ((dvk === "down" ? "div-down " : dvk === "up" ? "div-up " : "")
@@ -840,8 +848,8 @@ function renderBody(){
          (r._pfw !== null && r._pfw !== undefined
            ? `<div style="font-weight:700;font-size:10px;color:#2f6b1e">وزن: ${faFixed(r._pfw, 0)}٪</div>`
            : "") +
-         (rHits.length
-           ? `<div class="rule-hits">${rHits.map(h =>
+         (hidHits.length
+           ? `<div class="rule-hits">${hidHits.map(h =>
                `<span class="cmp rfl" title="${h.desc}${h.cur2 !== undefined
                  ? " — طرف اول: " + fmtCompact(h.cur) + " | طرف دوم: " + fmtCompact(h.cur2)
                  : " — مقدار فعلی: " + fmtCompact(h.cur)}">⚡ ${REG_FA[h.en] || h.en}</span>`).join(" ")}</div>`
@@ -868,24 +876,32 @@ function renderBody(){
       t += `<td>${html}</td>`;
     }
     t += `</tr>`;
-    // سطر دوم «جلسهٔ قبل» — دقیقاً هم‌تراز با ستون‌های colPlan: میانگین‌ها از
-    // خودِ ردیف؛ فقط ستون‌هایی که نسخهٔ جلسهٔ قبلشان تیک خورده (c.hist) مقدار
-    // روز مبنا را از hist_vals سرور می‌گیرند (کلید اصلی)؛ بقیه خالی — تیکِ
-    // دستیِ فیلد اصلی از گروه‌های دیگر سطر دوم را نمی‌گشاید (خواست کاربر)
+    // سطرهای «جلسهٔ قبل» — N سطر از سری سرور ({d: تاریخ، v: مقادیر همان جلسه})
+    // هم‌تراز با ستون‌های colPlan؛ برچسب هر سطر فقط تاریخ همان جلسه است
+    // (بازخورد کاربر ۱۴۰۵-۰۹-۰۹). میانگین‌ها پنجره‌ای «تا امروز»ند و مقدار
+    // مستقل از روز مبنا ندارند → فقط در سطر اولِ جلسهٔ قبل می‌نشینند؛ بقیهٔ
+    // ستون‌ها مقدار همان جلسهٔ مبنا را می‌گیرند (هر ستونی که دادهٔ مبنا دارد
+    // یا نسخهٔ جلسهٔ قبلش تیک خورده). نبود سری (پایلود قدیم/سرور پیش‌فرض)
+    // → همان hist_vals به‌عنوان یک سطر جلسهٔ قبل
     if (histActive()){
-      const hv = r.hist_vals || {};
-      t += `<tr class="hist-row ${cls}"><td class="sym-col">` +
-           `<div class="hist-label">📅 ${getNDays() > 1 ? fa(getNDays()) + " جلسهٔ قبل" : "جلسهٔ قبل"}` +
-           (r.hist_basis_date ? ` — تا ${r.hist_basis_date}` : "") + `</div></td>`;
-      for (const c of colPlan()){
-        const en = c.key;
-        if (AVERAGES.has(en))                                   // میانگین — مقدار در خود ردیف
-          t += `<td>${cellHTML(en, r[en], r)}</td>`;
-        else if (c.hist || (hv[en] !== undefined && hv[en] !== null))
-          t += `<td>${cellHTML(en, hv[en], r)}</td>`;           // روز مبنا — هر ستونی که دادهٔ مبنا دارد
-        else t += `<td></td>`;                                  // بدون دادهٔ مبنا
+      const nd = getNDays();
+      const series = (Array.isArray(r.hist_series) && r.hist_series.length
+        ? r.hist_series
+        : (r.hist_vals ? [{ d: r.hist_basis_date, v: r.hist_vals }] : []));
+      for (let si = 0; si < Math.min(nd, series.length); si++){
+        const hv = series[si].v || {};
+        t += `<tr class="hist-row ${cls}"><td class="sym-col">` +
+             `<div class="hist-label">${series[si].d || ""}</div></td>`;
+        for (const c of colPlan()){
+          const en = c.key;
+          if (AVERAGES.has(en))                    // میانگین‌ها فقط سطر اولِ جلسهٔ قبل
+            t += `<td>${si === 0 ? cellHTML(en, r[en], r) : ""}</td>`;
+          else if (c.hist || (hv[en] !== undefined && hv[en] !== null))
+            t += `<td>${cellHTML(en, hv[en], r)}</td>`;   // مقادیر همان جلسهٔ مبنا
+          else t += `<td></td>`;                   // بدون دادهٔ مبنا
+        }
+        t += `</tr>`;
       }
-      t += `</tr>`;
     }
     return t;
   }).join("");
@@ -1386,8 +1402,10 @@ document.getElementById("cols-def").addEventListener("click", () => {
 /* «n روز قبل» دیده‌بان لایو — مثل داشبورد سابقه (درخواست کاربر ۱۴۰۵-۰۹-۰۹):
    روزِ مبنا (سطر دوم «جلسهٔ قبل») = چندمین جلسهٔ قبل از امروز؛ سرور با
    days_back آن را از بانک سابقه برمی‌دارد. تغییر ← بلافاصله واکشی دوباره. */
-const LS_NDAYS = "pf_ndays_v1";
-function getNDays(){   // ۰ = بدون سطر «جلسهٔ قبل» (دیفالت)؛ ۱ = جلسهٔ قبل؛ ۲ = دو جلسه قبل…
+/* نسخهٔ ۲ کلید — تا دیفالت ۰ برای کاربران فعلی هم اعمال شود (مقدار ۱ ذخیره‌شدهٔ
+   نسخهٔ قبل، دیفالت جدید را می‌پوشاند) */
+const LS_NDAYS = "pf_ndays_v2";
+function getNDays(){   // ۰ = بدون سطر جلسهٔ قبل (دیفالت)؛ N = N جلسهٔ قبل به‌صورت N سطر
   return Math.min(30, Math.max(0, parseInt(localStorage.getItem(LS_NDAYS)) || 0));
 }
 const ndEl = document.getElementById("ndays");
